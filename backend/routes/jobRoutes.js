@@ -1,4 +1,5 @@
 const express = require("express");
+const { withDocumentErrors } = require("../middleware/documentErrorMiddleware");
 const router = express.Router();
 const {
   getJobs,
@@ -15,13 +16,13 @@ const {
 
 router
   .route("/")
-  .get(protect, getJobs)
-  .post(protect, subscriptionProtect, createJob);
+  .get(withDocumentErrors(protect), getJobs)
+  .post(withDocumentErrors(protect), withDocumentErrors(subscriptionProtect), createJob);
 
 router
   .route("/:id")
-  .get(protect, getJob)
-  .delete(protect, deleteJob)
-  .put(protect, updateJob);
+  .get(withDocumentErrors(protect), getJob)
+  .delete(withDocumentErrors(protect), deleteJob)
+  .put(withDocumentErrors(protect), updateJob);
 
 module.exports = router;

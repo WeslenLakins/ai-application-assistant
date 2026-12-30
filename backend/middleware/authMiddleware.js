@@ -24,10 +24,19 @@ const protect = expressAsyncHandler(async (req, res, next) => {
       // Get the user from the database, attach it to the request object, and remove the password from the user object
       req.user = await User.findById(decoded.id).select("-password");
 
+      if (!req.user) {
+        throw new Error("Not authorized.");
+      }
+
       // Move on to the next middleware
       next();
     } catch (error) {
-      console.error(error);
+      console.error("Authentication error:", {
+        status: 401,
+        code: error && ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError", "CastError"].includes(error.name)
+          ? error.name
+          : "authentication_error",
+      });
       res.status(401);
       throw new Error("Not authorized.");
     }

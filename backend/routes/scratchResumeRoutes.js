@@ -1,4 +1,5 @@
 const express = require("express");
+const { withDocumentErrors } = require("../middleware/documentErrorMiddleware");
 const router = express.Router();
 const {
 	createScratchResume,
@@ -10,9 +11,9 @@ const { protect } = require("../middleware/authMiddleware");
 
 router
 	.route("/")
-	.post(protect, createScratchResume)
-	.get(protect, getScratchResumes);
+	.post(withDocumentErrors(protect), createScratchResume)
+	.get(withDocumentErrors(protect), getScratchResumes);
 
-router.route("/:id").get(protect, getScratchResumeById);
+router.route("/:id").get(withDocumentErrors(protect), getScratchResumeById);
 
 module.exports = router;

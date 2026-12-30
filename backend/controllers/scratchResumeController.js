@@ -1,9 +1,9 @@
 const asyncHandler = require("express-async-handler");
 const ScratchResume = require("../models/scratchResumeModel");
 const User = require("../models/userModel");
-const OpenAI = require("openai");
+const { generateText } = require("../config/openai");
+const { wrapController } = require("../middleware/documentErrorMiddleware");
 
-const openai = new OpenAI(process.env.OPENAI_API_KEY);
 
 // Function to clean skills arrays and ensure they match the enum values
 const mapSkillsToEnumValues = (skillsArray) => {
@@ -147,7 +147,17 @@ const createScratchResume = asyncHandler(async (req, res) => {
 		work5EndDate,
 		work5Title,
 		work5Skills,
-	} = req.body;
+	} = req.body || {};
+
+	if (!jobTitle || !company || !location || !jobDescription) {
+		res.status(400);
+		throw new Error("Please fill in all required fields");
+	}
+	const skills = [work1Skills, work2Skills, work3Skills, work4Skills, work5Skills];
+	if (skills.some((list) => !Array.isArray(list) || list.some((skill) => typeof skill !== "string"))) {
+		res.status(400);
+		throw new Error("Work experience skills must be lists of text values");
+	}
 
 	// Clean the skills arrays
 	const cleanedWork1Skills = mapSkillsToEnumValues(work1Skills);
@@ -247,29 +257,7 @@ const createScratchResume = asyncHandler(async (req, res) => {
     NEW RESUME:`;
 
 	// Generate the newResume using OpenAI.
-	let resume;
-
-	try {
-		const completion = await openai.chat.completions.create({
-			model: "gpt-4",
-			messages: [
-				{ role: "system", content: "You are a helpful assistant." },
-				{ role: "user", content: prompt },
-			],
-		});
-		resume = completion.choices[0].message.content;
-	} catch (error) {
-		console.error("Error in OpenAI API call:", error);
-		if (error.response) {
-			// If the error response from OpenAI API includes details, log or use them
-			console.error("OpenAI API error response:", error.response.data);
-			res.status(500).json({ error: error.response.data });
-		} else {
-			// For other types of errors (e.g., network issues)
-			res.status(500).json({ error: "Error in OpenAI API call" });
-		}
-		return;
-	}
+	const resume = await generateText(prompt);
 
 	// Create a new resume with the user's id, jobTitle, company, location, jobDescription, and resume
 	const scratchResume = await ScratchResume.create({
@@ -394,8 +382,8 @@ const getScratchResumeById = asyncHandler(async (req, res) => {
 	res.status(200).json(scratchResume);
 });
 
-module.exports = {
+module.exports = wrapController({
 	createScratchResume,
 	getScratchResumes,
 	getScratchResumeById,
-};
+});

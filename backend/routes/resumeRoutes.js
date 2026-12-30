@@ -1,4 +1,5 @@
 const express = require("express");
+const { withDocumentErrors } = require("../middleware/documentErrorMiddleware");
 const router = express.Router();
 const {
 	createResume,
@@ -8,8 +9,8 @@ const {
 
 const { protect } = require("../middleware/authMiddleware");
 
-router.route("/").post(protect, createResume).get(protect, getResumes);
+router.route("/").post(withDocumentErrors(protect), createResume).get(withDocumentErrors(protect), getResumes);
 
-router.route("/:id").get(protect, getResumeById);
+router.route("/:id").get(withDocumentErrors(protect), getResumeById);
 
 module.exports = router;
