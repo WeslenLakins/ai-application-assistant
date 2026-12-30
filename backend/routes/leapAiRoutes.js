@@ -4,8 +4,18 @@ const {
 	runLeapAiWorkflow,
 	getWorkflowRunDetails,
 } = require("../controllers/leapAiController");
+const { protect } = require("../middleware/authMiddleware");
+const {
+	leapAiRunLimiter,
+	leapAiStatusLimiter,
+} = require("../middleware/rateLimitMiddleware");
 
-router.post("/", runLeapAiWorkflow);
-router.get("/runs/:workflow_run_id", getWorkflowRunDetails);
+router.post("/", protect, leapAiRunLimiter, runLeapAiWorkflow);
+router.get(
+	"/runs/:workflow_run_id",
+	protect,
+	leapAiStatusLimiter,
+	getWorkflowRunDetails
+);
 
 module.exports = router;

@@ -9,6 +9,7 @@ import {
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase.config";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import Spinner from "../components/Spinner";
 import { toast } from "react-toastify";
 import { v4 as uuidv4 } from "uuid";
@@ -22,6 +23,8 @@ function NewHeadshot() {
 	});
 
 	const { imageStyle, subjectType, imageUrls } = formData;
+
+	const { user } = useSelector((state) => state.auth);
 
 	const auth = getAuth();
 	const navigate = useNavigate();
@@ -104,6 +107,7 @@ function NewHeadshot() {
 				method: "POST",
 				headers: {
 					"Content-Type": "application/json",
+					Authorization: `Bearer ${user?.token}`,
 				},
 				body: JSON.stringify(body),
 			});

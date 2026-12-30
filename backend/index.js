@@ -21,6 +21,8 @@ connectDB();
 
 // Initialize express
 const app = express();
+// Trust the hosting proxy so req.ip reflects the real client IP (used for rate limiting).
+app.set("trust proxy", 1);
 app.use("/api/subscription", require("./routes/webhookRoutes"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

@@ -3,7 +3,7 @@ const fetch = require("node-fetch");
 
 // @desc    Run a Leap AI workflow
 // @route   POST /api/leap-ai
-// @access  Public
+// @access  Private
 const runLeapAiWorkflow = asyncHandler(async (req, res) => {
 	const { workflow_id, input } = req.body;
 
@@ -32,7 +32,7 @@ const runLeapAiWorkflow = asyncHandler(async (req, res) => {
 
 // @desc    Get Leap AI workflow run details
 // @route   GET /api/leap-ai/runs/:workflow_run_id
-// @access  Public
+// @access  Private
 const getWorkflowRunDetails = asyncHandler(async (req, res) => {
 	const { workflow_run_id } = req.params;
 

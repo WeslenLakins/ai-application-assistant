@@ -10,7 +10,7 @@ import("node-fetch")
 
 // @desc    Search for domains using Hunter.io
 // @route   POST /api/domain-search
-// @access  Public
+// @access  Private
 const domainSearch = asyncHandler(async (req, res) => {
 	const { domain, departments } = req.body;
 

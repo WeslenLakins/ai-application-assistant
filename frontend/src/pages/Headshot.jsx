@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import { useSelector } from "react-redux";
 import Spinner from "../components/Spinner";
 
 function Headshot() {
 	const { id } = useParams(); // This ID should be the workflowRunId
 	const [runDetails, setRunDetails] = useState(null);
+	const { user } = useSelector((state) => state.auth);
 
 	useEffect(() => {
 		const fetchRunDetails = async () => {
 			try {
-				const response = await fetch(`/api/leap-ai/runs/${id}`);
+				const response = await fetch(`/api/leap-ai/runs/${id}`, {
+					headers: {
+						Authorization: `Bearer ${user?.token}`,
+					},
+				});
 				if (!response.ok) throw new Error("Failed to fetch run details");
 				const data = await response.json();
 				setRunDetails(data);
@@ -21,7 +27,7 @@ function Headshot() {
 		};
 
 		fetchRunDetails();
-	}, [id]);
+	}, [id, user]);
 
 	if (!runDetails) {
 		return (
