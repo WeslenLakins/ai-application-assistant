@@ -35,6 +35,24 @@ function Post() {
 		navigate(`/edit/${id}`);
 	};
 
+	// The post may not be loaded yet (e.g. when the URL is opened directly or refreshed)
+	if (!post || !post._id || typeof post.content !== "string") {
+		return <Spinner />;
+	}
+
+	// Format dates like "April 12, 2024"
+	const formatDate = (date) => {
+		if (!date) return "";
+		const parsed = new Date(date);
+		return isNaN(parsed.getTime())
+			? ""
+			: parsed.toLocaleDateString("en-US", {
+					year: "numeric",
+					month: "long",
+					day: "numeric",
+			  });
+	};
+
 	// Split the content into paragraphs
 	const paragraphs = post.content
 		.split("\n")
@@ -50,8 +68,8 @@ function Post() {
 			<h2 className='post-title'>{post.title}</h2>
 			<div className='post-meta'>
 				<span className='post-author'>By {post.author}</span>
-				<span className='post-date'>Published on {post.createdAt}</span>
-				<span className='post-date'>Updated on {post.updatedAt}</span>
+				<span className='post-date'>Published on {formatDate(post.createdAt)}</span>
+				<span className='post-date'>Updated on {formatDate(post.updatedAt)}</span>
 			</div>
 			<div className='post-content'>{paragraphs}</div>
 		</div>
