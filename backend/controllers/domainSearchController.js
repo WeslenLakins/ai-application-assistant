@@ -12,24 +12,42 @@ import("node-fetch")
 // @route   POST /api/domain-search
 // @access  Private
 const domainSearch = asyncHandler(async (req, res) => {
-	const { domain, departments } = req.body;
-
-	const API_URL = `https://api.hunter.io/v2/domain-search?domain=${domain}&required_field=full_name&limit=100&type=personal${
-		departments ? `&department=${departments}` : ""
-	}&api_key=${process.env.HUNTER_API_KEY}`;
+	let upstreamStatus;
 
 	try {
+		const { domain, departments } = req.body;
+
+		const API_URL = `https://api.hunter.io/v2/domain-search?domain=${domain}&required_field=full_name&limit=100&type=personal${
+			departments ? `&department=${departments}` : ""
+		}&api_key=${process.env.HUNTER_API_KEY}`;
+
 		const hunterResponse = await fetch(API_URL);
-		const hunterData = await hunterResponse.json();
+		upstreamStatus = hunterResponse.status;
 
 		if (!hunterResponse.ok) {
 			throw new Error("Failed to fetch data from Hunter.io");
 		}
 
+		const hunterData = await hunterResponse.json();
+
 		res.json(hunterData.data);
 	} catch (error) {
-		console.error(error);
-		res.status(500).json({ message: error.message });
+		// Fetch errors can contain the request URL, which includes the API key.
+		// Only log the HTTP status or a safe error code.
+		if (upstreamStatus && (upstreamStatus < 200 || upstreamStatus >= 300)) {
+			console.error("Hunter.io contact search failed. HTTP status:", upstreamStatus);
+		} else {
+			const code = error && (error.code || error.type || error.name);
+			console.error(
+				"Hunter.io contact search failed. Error code:",
+				typeof code === "string" && /^[A-Za-z0-9_-]+$/.test(code)
+					? code
+					: "unknown"
+			);
+		}
+		res.status(502).json({
+			message: "Contact search failed, please try again.",
+		});
 	}
 });
 
