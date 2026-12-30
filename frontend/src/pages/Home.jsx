@@ -1,8 +1,12 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { track } from "@vercel/analytics";
 
 function Home() {
+	const { user } = useSelector((state) => state.auth);
+	// Logged-out visitors go to sign up; logged-in users go straight to the product.
+	const ctaPath = user ? "/new-job" : "/register";
 	// URLs for hosted images
 	const heroImageURL =
 		"https://onedrive.live.com/embed?resid=4B1C8510CEF67D18%218079&authkey=%21AFGzAbrOIssUjq8&width=512&height=512";
@@ -51,7 +55,7 @@ function Home() {
 						networking, professional headshot generation, and more!
 					</p>
 					<Link
-						to='/new-job'
+						to={ctaPath}
 						className='hero-button'
 						onClick={handleTryForFreeClick}>
 						Try for Free
@@ -156,7 +160,7 @@ function Home() {
 					your dream job. Get started today!
 				</p>
 				<Link
-					to='/new-job'
+					to={ctaPath}
 					className='cta-button'
 					onClick={handleBeatTheBotsClick}>
 					Beat the Bots

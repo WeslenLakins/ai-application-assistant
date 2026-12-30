@@ -32,8 +32,9 @@ function OAuth() {
 			// Firestore: Check if user exists
 			const docRef = doc(db, "users", user.uid);
 			const docSnap = await getDoc(docRef);
+			const isNewUser = !docSnap.exists();
 
-			if (!docSnap.exists()) {
+			if (isNewUser) {
 				// If user does not exist in Firestore, create them
 				await setDoc(docRef, {
 					...userData,
@@ -47,7 +48,8 @@ function OAuth() {
 			// If successful, dispatch signInSuccess to update your global state
 			if (backendResponse) {
 				dispatch(signInSuccess({ user: backendResponse }));
-				navigate("/");
+				// New users go into the product; returning users go to the homepage as before.
+				navigate(isNewUser ? "/dashboard" : "/");
 			} else {
 				throw new Error("Backend sign-in or user creation failed");
 			}

@@ -37,9 +37,9 @@ function Register() {
 			toast.error(message);
 		}
 
-		// Redirect if logged in
+		// Redirect new users into the product once registration succeeds
 		if (isSuccess && user) {
-			navigate("/");
+			navigate("/dashboard");
 		}
 
 		dispatch(reset());
@@ -91,15 +91,15 @@ function Register() {
 			};
 			dispatch(register(userDataForMongoDB));
 
-			// Track the event in Vercel Analytics
+			// Track the signup without sending personal information
 			track("user_registered", {
-				email,
-				name,
+				method: "email",
 			});
 
 			// Step 4: Handle success case, like redirecting or showing a message
 			toast.success("Account created successfully");
-			navigate("/"); // Redirect the user after successful account creation
+			// The redirect into the product happens once registration succeeds (see effect above).
+			// Navigating here immediately would unmount this page before the request finishes.
 		} catch (error) {
 			console.error("Error creating user:", error.message);
 			toast.error("Error creating account. Please try again.");
