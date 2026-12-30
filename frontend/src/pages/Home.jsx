@@ -51,7 +51,7 @@ function Home() {
 					</h1>
 					<p className='hero-subtitle'>
 						Get the job you deserve with AI Application Assistant's tailored
-						cover letter and resume creation, reliable email outreach tools for
+						cover letter and resume creation, AI outreach email drafts for
 						networking, professional headshot generation, and more!
 					</p>
 					<Link
@@ -106,9 +106,9 @@ function Home() {
 					/>
 					<h2 className='service-title'>Reliable Email Outreach Tools</h2>
 					<p className='service-description'>
-						Identify relevant contacts, find their contact details, and send
-						personalized emails to grow your network and increase your chances
-						of getting hired.
+						Identify relevant contacts, find their contact details, and draft
+						personalized outreach emails you can review and send yourself, to grow
+						your network and increase your chances of getting hired.
 					</p>
 				</div>
 				<div className='service'>

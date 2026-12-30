@@ -6,7 +6,7 @@
 	"scripts": {
 		"start": "node backend/server.js",
 		"server": "nodemon backend/server.js",
-		"test": "node --test backend/tests/generation.test.js",
+		"test": "node --test backend/tests/*.test.js",
 		"client": "npm start --prefix frontend",
 		"dev": "concurrently \"npm run server\" \"npm run client\""
 	},

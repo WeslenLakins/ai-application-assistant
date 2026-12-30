@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useSelector } from "react-redux";
+import OutreachDraft from "./OutreachDraft";
 
 function DomainSearch() {
 	const [domain, setDomain] = useState("");
@@ -11,6 +12,7 @@ function DomainSearch() {
 	const [selectedDepartments, setSelectedDepartments] = useState([]);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(null);
+	const [draftIndex, setDraftIndex] = useState(null);
 
 	const { user } = useSelector((state) => state.auth);
 
@@ -44,6 +46,7 @@ function DomainSearch() {
 		setError(null);
 		setEmails([]);
 		setCompanyInfo({});
+		setDraftIndex(null);
 
 		if (!domain) {
 			setError("Please enter a domain name.");
@@ -66,19 +69,29 @@ function DomainSearch() {
 					},
 				}
 			);
-			setEmails(response.data.emails);
-			setFilteredEmails(response.data.emails); // Initialize filteredEmails with all emails
+			const found = Array.isArray(response.data && response.data.emails) ? response.data.emails : [];
+			setEmails(found);
+			setFilteredEmails(found); // Initialize filteredEmails with all emails
 			setCompanyInfo(response.data);
 		} catch (error) {
-			setError("An error occurred while searching the domain.");
+			const message =
+				error.response && error.response.data && error.response.data.message;
+			setError(
+				error.response && [401, 402, 403, 429].includes(error.response.status) && message
+					? message
+					: "An error occurred while searching the domain."
+			);
 		} finally {
 			setLoading(false);
 		}
 	};
 
 	useEffect(() => {
+		const q = searchQuery.toLowerCase();
 		const results = emails.filter((email) =>
-			email.value.toLowerCase().includes(searchQuery.toLowerCase())
+			[email.value, email.first_name, email.last_name, email.position]
+				.filter(Boolean)
+				.some((field) => String(field).toLowerCase().includes(q))
 		);
 		setFilteredEmails(results);
 	}, [searchQuery, emails]);
@@ -160,6 +173,22 @@ function DomainSearch() {
 								)}
 								{email.phone_number && (
 									<p>Phone Number: {email.phone_number}</p>
+								)}
+								{draftIndex === email ? (
+									<OutreachDraft
+										contact={email}
+										company={companyInfo.organization || ""}
+										domain={companyInfo.domain || domain}
+										token={user?.token}
+										onClose={() => setDraftIndex(null)}
+									/>
+								) : (
+									<button
+										type="button"
+										className="btn btn-sm outreach-open"
+										onClick={() => setDraftIndex(email)}>
+										Draft outreach email
+									</button>
 								)}
 							</div>
 						))}
