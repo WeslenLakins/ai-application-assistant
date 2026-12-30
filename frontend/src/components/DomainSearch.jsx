@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { useSelector } from "react-redux";
 
 function DomainSearch() {
 	const [domain, setDomain] = useState("");
@@ -10,6 +11,8 @@ function DomainSearch() {
 	const [selectedDepartments, setSelectedDepartments] = useState([]);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(null);
+
+	const { user } = useSelector((state) => state.auth);
 
 	const departments = [
 		"executive",
@@ -51,10 +54,18 @@ function DomainSearch() {
 		const departmentsQuery = selectedDepartments.join(",");
 		try {
 			// Replace the direct call with a call to your backend
-			const response = await axios.post("/api/domain-search", {
-				domain,
-				departments: departmentsQuery,
-			});
+			const response = await axios.post(
+				"/api/domain-search",
+				{
+					domain,
+					departments: departmentsQuery,
+				},
+				{
+					headers: {
+						Authorization: `Bearer ${user?.token}`,
+					},
+				}
+			);
 			setEmails(response.data.emails);
 			setFilteredEmails(response.data.emails); // Initialize filteredEmails with all emails
 			setCompanyInfo(response.data);
