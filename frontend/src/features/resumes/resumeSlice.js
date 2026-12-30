@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from "../../utils/apiError";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import resumeService from "./resumeService";
 
@@ -18,12 +19,7 @@ export const createResume = createAsyncThunk(
 			const token = thunkAPI.getState().auth.user.token;
 			return await resumeService.createResume(resumeData, token);
 		} catch (error) {
-			const message =
-				(error.response &&
-					error.response.data &&
-					error.response.data.message) ||
-				error.message ||
-				error.toString();
+			const message = getApiErrorMessage(error);
 
 			return thunkAPI.rejectWithValue(message);
 		}
@@ -38,12 +34,7 @@ export const getResumes = createAsyncThunk(
 			const token = thunkAPI.getState().auth.user.token;
 			return await resumeService.getResumes(token);
 		} catch (error) {
-			const message =
-				(error.response &&
-					error.response.data &&
-					error.response.data.message) ||
-				error.message ||
-				error.toString();
+			const message = getApiErrorMessage(error);
 
 			return thunkAPI.rejectWithValue(message);
 		}
@@ -58,12 +49,7 @@ export const getResumeById = createAsyncThunk(
 			const token = thunkAPI.getState().auth.user.token;
 			return await resumeService.getResumeById(id, token);
 		} catch (error) {
-			const message =
-				(error.response &&
-					error.response.data &&
-					error.response.data.message) ||
-				error.message ||
-				error.toString();
+			const message = getApiErrorMessage(error);
 
 			return thunkAPI.rejectWithValue(message);
 		}

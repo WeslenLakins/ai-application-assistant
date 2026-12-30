@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from "../../utils/apiError";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import scratchResumeService from "./scratchResumeService";
 
@@ -18,12 +19,7 @@ export const createScratchResume = createAsyncThunk(
 			const token = thunkAPI.getState().auth.user.token;
 			return await scratchResumeService.createScratchResume(resumeData, token);
 		} catch (error) {
-			const message =
-				(error.response &&
-					error.response.data &&
-					error.response.data.message) ||
-				error.message ||
-				error.toString();
+			const message = getApiErrorMessage(error);
 
 			return thunkAPI.rejectWithValue(message);
 		}
@@ -38,12 +34,7 @@ export const getScratchResumes = createAsyncThunk(
 			const token = thunkAPI.getState().auth.user.token;
 			return await scratchResumeService.getScratchResumes(token);
 		} catch (error) {
-			const message =
-				(error.response &&
-					error.response.data &&
-					error.response.data.message) ||
-				error.message ||
-				error.toString();
+			const message = getApiErrorMessage(error);
 
 			return thunkAPI.rejectWithValue(message);
 		}
@@ -58,12 +49,7 @@ export const getScratchResumeById = createAsyncThunk(
 			const token = thunkAPI.getState().auth.user.token;
 			return await scratchResumeService.getScratchResumeById(id, token);
 		} catch (error) {
-			const message =
-				(error.response &&
-					error.response.data &&
-					error.response.data.message) ||
-				error.message ||
-				error.toString();
+			const message = getApiErrorMessage(error);
 
 			return thunkAPI.rejectWithValue(message);
 		}

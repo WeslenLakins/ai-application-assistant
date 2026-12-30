@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../utils/apiError'
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
 import jobService from './jobService'
 
@@ -18,12 +19,7 @@ export const createJob = createAsyncThunk(
       const token = thunkAPI.getState().auth.user.token
       return await jobService.createJob(jobData, token)
     } catch (error) {
-      const message =
-        (error.response &&
-          error.response.data &&
-          error.response.data.message) ||
-        error.message ||
-        error.toString()
+      const message = getApiErrorMessage(error)
 
       return thunkAPI.rejectWithValue(message)
     }
@@ -36,10 +32,7 @@ export const getJobs = createAsyncThunk('jobs/getAll', async (_, thunkAPI) => {
     const token = thunkAPI.getState().auth.user.token
     return await jobService.getJobs(token)
   } catch (error) {
-    const message =
-      (error.response && error.response.data && error.response.data.message) ||
-      error.message ||
-      error.toString()
+    const message = getApiErrorMessage(error)
 
     return thunkAPI.rejectWithValue(message)
   }
@@ -51,10 +44,7 @@ export const getJob = createAsyncThunk('jobs/get', async (jobId, thunkAPI) => {
     const token = thunkAPI.getState().auth.user.token
     return await jobService.getJob(jobId, token)
   } catch (error) {
-    const message =
-      (error.response && error.response.data && error.response.data.message) ||
-      error.message ||
-      error.toString()
+    const message = getApiErrorMessage(error)
 
     return thunkAPI.rejectWithValue(message)
   }

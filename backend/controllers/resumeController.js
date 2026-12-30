@@ -1,9 +1,9 @@
 const asyncHandler = require("express-async-handler");
-const OpenAI = require("openai");
+const { generateText } = require("../config/openai");
+const { wrapController } = require("../middleware/documentErrorMiddleware");
 const Resume = require("../models/resumeModel");
 const User = require("../models/userModel");
 
-const openai = new OpenAI(process.env.OPENAI_API_KEY);
 
 // @desc    Create a new resume
 // @route   POST /api/resumes
@@ -11,7 +11,7 @@ const openai = new OpenAI(process.env.OPENAI_API_KEY);
 
 const createResume = asyncHandler(async (req, res) => {
 	const { jobTitle, company, location, jobDescription, currentResume } =
-		req.body;
+		(req.body || {});
 
 	// Validation
 	if (!jobTitle || !company || !location || !jobDescription || !currentResume) {
@@ -54,28 +54,7 @@ const createResume = asyncHandler(async (req, res) => {
   New resume:`;
 
 	// Generate the newResume using OpenAI.
-	let newResume;
-	try {
-		const completion = await openai.chat.completions.create({
-			model: "gpt-4",
-			messages: [
-				{ role: "system", content: "You are a helpful assistant." },
-				{ role: "user", content: prompt },
-			],
-		});
-		newResume = completion.choices[0].message.content;
-	} catch (error) {
-		console.error("Error in OpenAI API call:", error);
-		if (error.response) {
-			// If the error response from OpenAI API includes details, log or use them
-			console.error("OpenAI API error response:", error.response.data);
-			res.status(500).json({ error: error.response.data });
-		} else {
-			// For other types of errors (e.g., network issues)
-			res.status(500).json({ error: "Error in OpenAI API call" });
-		}
-		return;
-	}
+	const newResume = await generateText(prompt);
 
 	// Create a new resume with the user's id, jobTitle, company, location, jobDescription, currentResume, and newResume
 	const resume = await Resume.create({
@@ -146,4 +125,4 @@ const getResumeById = asyncHandler(async (req, res) => {
 	res.status(200).json(resume);
 });
 
-module.exports = { createResume, getResumes, getResumeById };
+module.exports = wrapController({ createResume, getResumes, getResumeById });
