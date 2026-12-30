@@ -40,7 +40,7 @@ const Cookies = () => {
         Cookies help us learn how well our site and web products perform in
         different locations. We also use these to understand, improve, and
         research products, features, and services, including when you access
-        this site www.coverlettergpt.io from other websites, applications, or
+        this site www.aiapplicationassistant.com from other websites, applications, or
         devices such as your work computer or your mobile device. We also use
         third-party cookies to improve and personalize our marketing
         messages/communications with you.

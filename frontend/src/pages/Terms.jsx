@@ -4,7 +4,7 @@ const Terms = () => {
   return (
     <div className='terms-container'>
       <h1>Terms and Conditions</h1>
-      <p>Last modified on 1 Jan 2023</p>
+      <p>Last modified on 30 Dec 2026</p>
       <h2>Introduction</h2>
       <p>www.aiapplicationassistant.com (“website”) welcomes you.</p>
       <h2>Definitions</h2>
@@ -57,11 +57,12 @@ const Terms = () => {
         <a href='http://www.aiapplicationassistant.com'>
           www.aiapplicationassistant.com
         </a>
-        , we offer you a meticulously designed website where we provide free
-        service for job seekers and recruiters (collectively, Users) who sign up
-        with their gmail ID (using google SSO) and record a short Video CV for
-        recruiters. Job seekers can also use our software to get help with their
-        cover letters, resumes and recommendation letters.
+        , we offer you a meticulously designed website where we provide
+        services for job seekers (Users) who sign up with their email address
+        or with Google. Job seekers can use our software to get help with their
+        cover letters and resumes, to find professional contacts and draft
+        networking emails for outreach, and to generate professional
+        headshots.
       </p>
 
       <h2>False, Scamming, Spamming, or Misleading content</h2>
