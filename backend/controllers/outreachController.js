@@ -1,0 +1,239 @@
+const asyncHandler = require("express-async-handler");
+const mongoose = require("mongoose");
+const { generateText } = require("../config/openai");
+
+const OutreachDraft = require("../models/outreachDraftModel");
+const Job = require("../models/jobModel");
+const Resume = require("../models/resumeModel");
+const ScratchResume = require("../models/scratchResumeModel");
+
+const PURPOSES = {
+	networking: "request a short networking or informational chat",
+	referral: "politely ask whether the contact would consider referring the sender for a role",
+	followup: "follow up on a job application the sender already submitted",
+};
+
+const CONTEXT_TYPES = ["job", "resume", "scratchResume"];
+const MAX_NOTE_CHARS = 1000;
+const MAX_CONTEXT_CHARS = 6000;
+const MAX_BODY_WORDS = 180;
+
+const clean = (value, max = 200) =>
+	typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+
+const cleanMultiline = (value, max) =>
+	typeof value === "string" ? value.replace(/\r/g, "").trim().slice(0, max) : "";
+
+function badRequest(res, message) {
+	res.status(400);
+	throw new Error(message);
+}
+
+// Load one of the user's own saved documents as background about the sender.
+// Returns "" when no context was requested, or null when it cannot be found.
+async function loadContext(userId, contextType, contextId) {
+	if (!contextType && !contextId) return "";
+	if (!CONTEXT_TYPES.includes(contextType) || !mongoose.isValidObjectId(contextId)) {
+		return null;
+	}
+	let doc;
+	if (contextType === "job") {
+		doc = await Job.findOne({ _id: contextId, user: userId });
+		if (!doc) return null;
+		return [
+			`Saved cover letter for ${doc.jobTitle} at ${doc.company} (${doc.location}).`,
+			`Job description: ${doc.jobDescription}`,
+			`Cover letter: ${doc.coverLetter}`,
+		].join("\n");
+	}
+	if (contextType === "resume") {
+		doc = await Resume.findOne({ _id: contextId, user: userId });
+		if (!doc) return null;
+		return [
+			`Saved resume tailored for ${doc.jobTitle} at ${doc.company} (${doc.location}).`,
+			`Resume: ${doc.newResume}`,
+		].join("\n");
+	}
+	doc = await ScratchResume.findOne({ _id: contextId, user: userId });
+	if (!doc) return null;
+	return [
+		`Saved resume for ${doc.jobTitle} at ${doc.company} (${doc.location}).`,
+		`Resume: ${doc.scratchResume}`,
+	].join("\n");
+}
+
+function buildPrompt({ purpose, contact, company, domain, note, context, senderName }) {
+	const contactLines = [
+		["First name", contact.firstName],
+		["Last name", contact.lastName],
+		["Position", contact.position],
+		["Department", contact.department],
+		["Company", company],
+		["Company domain", domain],
+	]
+		.filter(([, v]) => v)
+		.map(([k, v]) => `${k}: ${v}`);
+
+	return [
+		"Write a short, professional outreach email from a job seeker to a professional contact.",
+		`Purpose: ${PURPOSES[purpose]}.`,
+		"Rules:",
+		"- Keep the body under 150 words.",
+		"- Use a friendly, professional, modern tone.",
+		"- Only use the contact details listed below. Do not invent facts about the contact, their role, their company, or anything they have done.",
+		'- If the contact\'s name is missing, use a neutral greeting such as "Hello,".',
+		"- Do not invent facts about the sender. Use the sender background and note only if provided.",
+		"- Do not include placeholder text in square brackets.",
+		`- Sign off with the sender's name${senderName ? "" : " only if known; otherwise omit the name"}.`,
+		'- Reply with JSON only, in the form {"subject": "...", "body": "..."}, with line breaks in the body written as \\n.',
+		"",
+		`Sender name: ${senderName || "(not provided)"}`,
+		"Contact details:",
+		contactLines.length ? contactLines.join("\n") : "(no contact details provided)",
+		"",
+		`Sender note: ${note || "(none)"}`,
+		"",
+		"Sender background from a saved document:",
+		context ? context.slice(0, MAX_CONTEXT_CHARS) : "(none)",
+	].join("\n");
+}
+
+function parseDraft(text) {
+	const raw = String(text || "").trim();
+	const unfenced = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+	const candidates = [unfenced];
+	const start = unfenced.indexOf("{");
+	const end = unfenced.lastIndexOf("}");
+	if (start !== -1 && end > start) candidates.push(unfenced.slice(start, end + 1));
+	for (const candidate of candidates) {
+		try {
+			const parsed = JSON.parse(candidate);
+			if (parsed && typeof parsed.subject === "string" && typeof parsed.body === "string") {
+				const subject = clean(parsed.subject, 200);
+				const body = cleanMultiline(parsed.body, 5000);
+				if (subject && body) return { subject, body };
+			}
+		} catch (e) {
+			// Try the next candidate.
+		}
+	}
+	// Fall back to treating plain text as the body.
+	const subjectMatch = unfenced.match(/^subject:\s*(.+)$/im);
+	const body = cleanMultiline(unfenced.replace(/^subject:\s*.+$/im, ""), 5000);
+	return {
+		subject: subjectMatch ? clean(subjectMatch[1], 200) : "Quick introduction",
+		body,
+	};
+}
+
+function limitWords(body, max) {
+	const parts = body.split(/(\s+)/);
+	let count = 0;
+	let out = "";
+	for (const part of parts) {
+		if (part.trim()) count++;
+		if (count > max) break;
+		out += part;
+	}
+	return out.trim();
+}
+
+// @desc    Check whether the user may use Connect Pro (contact search and outreach drafts)
+// @route   GET /api/outreach/access
+// @access  Private
+const getAccess = asyncHandler(async (req, res) => {
+	const { hasNetworkingAccess } = require("../middleware/subscriptionMiddleware");
+	const allowed = await hasNetworkingAccess(req.user);
+	res.status(200).json({ allowed });
+});
+
+// @desc    Generate and save an outreach email draft (never sends email)
+// @route   POST /api/outreach
+// @access  Private, active subscription
+const createDraft = asyncHandler(async (req, res) => {
+	const { purpose, contact, company, domain, note, contextType, contextId } = req.body || {};
+
+	if (typeof purpose !== "string" || !Object.prototype.hasOwnProperty.call(PURPOSES, purpose)) {
+		badRequest(res, "Please choose a purpose for the email.");
+	}
+	const c = contact && typeof contact === "object" ? contact : {};
+	const safeContact = {
+		email: clean(c.email || c.value, 254),
+		firstName: clean(c.firstName || c.first_name, 80),
+		lastName: clean(c.lastName || c.last_name, 80),
+		position: clean(c.position, 150),
+		department: clean(c.department, 80),
+	};
+	if (safeContact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(safeContact.email)) {
+		safeContact.email = "";
+	}
+	const safeNote = cleanMultiline(note, MAX_NOTE_CHARS);
+
+	const context = await loadContext(req.user._id, contextType, contextId);
+	if (context === null) {
+		badRequest(res, "The selected saved document could not be found.");
+	}
+
+	const prompt = buildPrompt({
+		purpose,
+		contact: safeContact,
+		company: clean(company, 150),
+		domain: clean(domain, 253),
+		note: safeNote,
+		context,
+		senderName: clean(req.user.name, 100),
+	});
+
+	const text = await generateText(prompt);
+	const draft = parseDraft(text);
+	if (!draft.body) {
+		res.status(502);
+		throw new Error("The AI service returned no content. Please try again.");
+	}
+	draft.body = limitWords(draft.body, MAX_BODY_WORDS);
+
+	const saved = await OutreachDraft.create({
+		user: req.user._id,
+		purpose,
+		contactEmail: safeContact.email,
+		contactName: [safeContact.firstName, safeContact.lastName].filter(Boolean).join(" "),
+		contactPosition: safeContact.position,
+		company: clean(company, 150),
+		domain: clean(domain, 253),
+		note: safeNote,
+		contextType: context ? contextType : "",
+		subject: draft.subject,
+		body: draft.body,
+	});
+
+	res.status(201).json(saved);
+});
+
+// @desc    List the user's saved outreach drafts
+// @route   GET /api/outreach
+// @access  Private, active subscription
+const getDrafts = asyncHandler(async (req, res) => {
+	const drafts = await OutreachDraft.find({ user: req.user._id })
+		.sort({ createdAt: -1 })
+		.limit(50);
+	res.status(200).json(drafts);
+});
+
+// @desc    Delete one of the user's saved outreach drafts
+// @route   DELETE /api/outreach/:id
+// @access  Private, active subscription
+const deleteDraft = asyncHandler(async (req, res) => {
+	if (!mongoose.isValidObjectId(req.params.id)) {
+		res.status(404);
+		throw new Error("Draft not found.");
+	}
+	const draft = await OutreachDraft.findOne({ _id: req.params.id, user: req.user._id });
+	if (!draft) {
+		res.status(404);
+		throw new Error("Draft not found.");
+	}
+	await draft.deleteOne();
+	res.status(200).json({ success: true });
+});
+
+module.exports = { getAccess, createDraft, getDrafts, deleteDraft, parseDraft, buildPrompt };

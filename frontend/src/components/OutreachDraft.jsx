@@ -1,0 +1,217 @@
+import { useEffect, useState } from "react";
+import axios from "axios";
+import { toast } from "react-toastify";
+
+const PURPOSES = [
+	{ value: "networking", label: "Networking / informational chat" },
+	{ value: "referral", label: "Referral request" },
+	{ value: "followup", label: "Follow-up on an application" },
+];
+
+// mailto: links break in some email apps when they get too long.
+const MAX_MAILTO_LENGTH = 1800;
+
+const authConfig = (token) => ({
+	headers: { Authorization: `Bearer ${token}` },
+});
+
+const errorMessage = (error, fallback) =>
+	(error.response && error.response.data && error.response.data.message) || fallback;
+
+export function buildMailto(email, subject, body) {
+	const to = encodeURIComponent(email || "");
+	const make = (b) =>
+		`mailto:${to}?subject=${encodeURIComponent(subject || "")}&body=${encodeURIComponent(b || "")}`;
+	let text = body || "";
+	let url = make(text);
+	if (url.length <= MAX_MAILTO_LENGTH) return url;
+	// Shorten the body until the link fits, then note that it was shortened.
+	const suffix = "\n\n[Draft shortened. Copy the full draft from AI Application Assistant.]";
+	while (text.length > 0 && make(text + suffix).length > MAX_MAILTO_LENGTH) {
+		text = text.slice(0, Math.max(0, text.length - 25)).trimEnd();
+	}
+	url = make(text + suffix);
+	return url;
+}
+
+function contactLabel(contact) {
+	const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
+	return name || contact.value || "this contact";
+}
+
+function OutreachDraft({ contact, company, domain, token, onClose }) {
+	const [purpose, setPurpose] = useState("networking");
+	const [context, setContext] = useState("");
+	const [note, setNote] = useState("");
+	const [options, setOptions] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [error, setError] = useState(null);
+	const [draft, setDraft] = useState(null);
+
+	useEffect(() => {
+		let cancelled = false;
+		const load = async () => {
+			const results = await Promise.allSettled([
+				axios.get("/api/jobs/", authConfig(token)),
+				axios.get("/api/resumes/", authConfig(token)),
+				axios.get("/api/scratch-resumes/", authConfig(token)),
+			]);
+			if (cancelled) return;
+			const list = [];
+			const add = (result, type, prefix) => {
+				if (result.status !== "fulfilled" || !Array.isArray(result.value.data)) return;
+				result.value.data.forEach((doc) => {
+					list.push({
+						value: `${type}:${doc._id}`,
+						label: `${prefix}: ${doc.jobTitle || "Untitled"}${doc.company ? ` at ${doc.company}` : ""}`,
+					});
+				});
+			};
+			add(results[0], "job", "Cover letter");
+			add(results[1], "resume", "Resume (from existing)");
+			add(results[2], "scratchResume", "Resume (from scratch)");
+			setOptions(list);
+		};
+		load();
+		return () => {
+			cancelled = true;
+		};
+	}, [token]);
+
+	const generate = async (e) => {
+		e.preventDefault();
+		setLoading(true);
+		setError(null);
+		const [contextType, contextId] = context ? context.split(":") : ["", ""];
+		try {
+			const response = await axios.post(
+				"/api/outreach",
+				{
+					purpose,
+					contact: {
+						email: contact.value || "",
+						firstName: contact.first_name || "",
+						lastName: contact.last_name || "",
+						position: contact.position || "",
+						department: contact.department || "",
+					},
+					company: company || "",
+					domain: domain || "",
+					note,
+					contextType,
+					contextId,
+				},
+				authConfig(token)
+			);
+			setDraft({ subject: response.data.subject, body: response.data.body });
+		} catch (err) {
+			setError(errorMessage(err, "Could not generate a draft. Please try again."));
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	const copy = async () => {
+		const text = `Subject: ${draft.subject}\n\n${draft.body}`;
+		try {
+			await navigator.clipboard.writeText(text);
+			toast.success("Draft copied");
+		} catch (err) {
+			toast.error("Could not copy. Please select the text and copy it manually.");
+		}
+	};
+
+	return (
+		<div className="outreach-draft">
+			<div className="outreach-draft-header">
+				<h3>Draft outreach email to {contactLabel(contact)}</h3>
+				<button type="button" className="btn btn-reverse btn-sm" onClick={onClose}>
+					Close
+				</button>
+			</div>
+			<form onSubmit={generate}>
+				<div className="form-group">
+					<label htmlFor="outreach-purpose">Purpose</label>
+					<select
+						id="outreach-purpose"
+						className="form-control"
+						value={purpose}
+						onChange={(e) => setPurpose(e.target.value)}>
+						{PURPOSES.map((p) => (
+							<option key={p.value} value={p.value}>
+								{p.label}
+							</option>
+						))}
+					</select>
+				</div>
+				<div className="form-group">
+					<label htmlFor="outreach-context">Use a saved cover letter or resume for context (optional)</label>
+					<select
+						id="outreach-context"
+						className="form-control"
+						value={context}
+						onChange={(e) => setContext(e.target.value)}>
+						<option value="">None</option>
+						{options.map((o) => (
+							<option key={o.value} value={o.value}>
+								{o.label}
+							</option>
+						))}
+					</select>
+				</div>
+				<div className="form-group">
+					<label htmlFor="outreach-note">Note (optional)</label>
+					<textarea
+						id="outreach-note"
+						className="form-control"
+						maxLength={1000}
+						placeholder="Anything you'd like the email to mention, such as how you found this contact or a role you're interested in"
+						value={note}
+						onChange={(e) => setNote(e.target.value)}></textarea>
+				</div>
+				<button type="submit" className="btn btn-block" disabled={loading}>
+					{loading ? "Drafting..." : draft ? "Draft again" : "Generate draft"}
+				</button>
+			</form>
+			{error && <div className="error">{error}</div>}
+			{draft && (
+				<div className="outreach-draft-result">
+					<div className="form-group">
+						<label htmlFor="outreach-subject">Subject</label>
+						<input
+							id="outreach-subject"
+							type="text"
+							className="form-control"
+							value={draft.subject}
+							onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
+						/>
+					</div>
+					<div className="form-group">
+						<label htmlFor="outreach-body">Email</label>
+						<textarea
+							id="outreach-body"
+							className="form-control outreach-body"
+							value={draft.body}
+							onChange={(e) => setDraft({ ...draft, body: e.target.value })}></textarea>
+					</div>
+					<div className="outreach-draft-actions">
+						<button type="button" className="btn" onClick={copy}>
+							Copy
+						</button>
+						<a
+							className="btn btn-reverse"
+							href={buildMailto(contact.value, draft.subject, draft.body)}>
+							Open in email app
+						</a>
+					</div>
+					<p className="outreach-note">
+						AI Application Assistant never sends email for you. Review and edit the draft,
+						then send it yourself from your own email app.
+					</p>
+				</div>
+			)}
+		</div>
+	);
+}
+
+export default OutreachDraft;

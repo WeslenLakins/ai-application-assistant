@@ -1,12 +1,15 @@
 const asyncHandler = require("express-async-handler");
-let fetch;
+// Use the built-in fetch available on supported Node versions (Node 18+),
+// and fall back to node-fetch otherwise.
+let fetch = globalThis.fetch;
 
-import("node-fetch")
-	.then((module) => {
-		fetch = module.default;
-		// You can now use fetch as usual, perhaps inside another function or following logic
-	})
-	.catch((err) => console.error("Failed to load node-fetch", err));
+if (!fetch) {
+	import("node-fetch")
+		.then((module) => {
+			fetch = module.default;
+		})
+		.catch((err) => console.error("Failed to load node-fetch", err));
+}
 
 // @desc    Search for domains using Hunter.io
 // @route   POST /api/domain-search

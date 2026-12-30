@@ -37,4 +37,10 @@ const domainSearchLimiter = createPaidApiLimiter({
 	limit: 20,
 });
 
-module.exports = { leapAiRunLimiter, leapAiStatusLimiter, domainSearchLimiter };
+// AI outreach email drafts.
+const outreachLimiter = createPaidApiLimiter({
+	windowMs: 15 * 60 * 1000,
+	limit: 30,
+});
+
+module.exports = { leapAiRunLimiter, leapAiStatusLimiter, domainSearchLimiter, outreachLimiter };
