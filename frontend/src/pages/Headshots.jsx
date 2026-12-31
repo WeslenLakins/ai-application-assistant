@@ -8,6 +8,7 @@ import { toast } from "react-toastify";
 import Spinner from "../components/Spinner";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
 import useHeadshotAccess from "../hooks/useHeadshotAccess";
+import { getRequestedCount, isPartialHeadshots } from "../utils/headshotStatus";
 
 function Headshots() {
 	const [workflowRuns, setWorkflowRuns] = useState([]);
@@ -71,6 +72,9 @@ function Headshots() {
 						{run.createdAt?.toDate
 							? new Date(run.createdAt.toDate()).toLocaleString()
 							: ""}{" "}
+						{isPartialHeadshots(run.status, getRequestedCount(run, null, run.workflowRunId), Array.isArray(run.outputUrls) ? run.outputUrls.length : 0)
+							? "- Partial set (" + run.outputUrls.length + (getRequestedCount(run, null, run.workflowRunId) ? " of " + getRequestedCount(run, null, run.workflowRunId) : "") + " generated) "
+							: ""}
 						- Click to view details
 					</li>
 				))}
