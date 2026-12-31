@@ -16,6 +16,7 @@ import { toast } from "react-toastify";
 import { v4 as uuidv4 } from "uuid";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
 import useHeadshotAccess from "../hooks/useHeadshotAccess";
+import { isPartialHeadshots, partialHeadshotMessage } from "../utils/headshotStatus";
 
 function NewHeadshot() {
 	const [loading, setLoading] = useState(false);
@@ -155,13 +156,19 @@ function NewHeadshot() {
 				],
 				createdAt: serverTimestamp(),
 				status: data.status,
+				...(Number.isInteger(data.requested_count) ? { requestedCount: data.requested_count } : {}),
 			};
 
 			await addDoc(collection(db, "workflowRuns"), workflowRunDoc);
 
-			toast.success(
-				"Your new headshot is being created! Click the 'View Headshots' button on the dashboard to see the finished product. It may take a few minutes."
-			);
+			const generatedCount = outputUrls.length;
+			if (isPartialHeadshots(data.status, data.requested_count, generatedCount)) {
+				toast.warn(partialHeadshotMessage(generatedCount, data.requested_count), { autoClose: 12000 });
+			} else {
+				toast.success(
+					"Your new headshot is being created! Click the 'View Headshots' button on the dashboard to see the finished product. It may take a few minutes."
+				);
+			}
 		} catch (error) {
 			console.error("Error:", error);
 			toast.error(

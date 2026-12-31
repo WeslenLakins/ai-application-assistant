@@ -1,6 +1,7 @@
 const asyncHandler = require("express-async-handler");
 const fetch = require("node-fetch");
 const { hasNetworkingAccess } = require("../middleware/subscriptionMiddleware");
+const timing = require("../common/headshotTiming");
 
 // Headshots are generated with Replicate's FLUX.1 Kontext professional
 // headshot model. It takes one photo and returns one image, so a request
@@ -17,6 +18,14 @@ const MAX_PHOTOS = 4;
 const CREATE_WAIT_SECONDS = 55; // Prefer: wait=N holds the request up to N seconds (max 60)
 const POLL_WAIT_SECONDS = 10;
 const REQUEST_TIMEOUT_MS = 70000;
+// vercel.json allows 300 seconds. Return well before that with whatever finished.
+const GENERATION_BUDGET_MS = 180000;
+const STATUS_BUDGET_MS = 120000;
+const START_GAP_MS = 1000;
+const POLL_INTERVAL_MS = 1000;
+const MAX_ATTEMPTS = 4; // initial attempt plus up to 3 retries
+const RETRY_BASE_MS = 1000;
+const MIN_START_TIME_MS = 5000;
 
 // Prediction IDs are grouped into one run ID: "rpl-" + ids joined by "-".
 const RUN_PREFIX = "rpl-";
@@ -76,8 +85,8 @@ const replicateHeaders = (extra = {}) => ({
 	...extra,
 });
 
-const fetchWithTimeout = (url, options = {}) =>
-	fetch(url, { ...options, timeout: REQUEST_TIMEOUT_MS });
+const fetchWithTimeout = (url, options = {}, timeout = REQUEST_TIMEOUT_MS) =>
+	fetch(url, { ...options, timeout: Math.max(1, Math.ceil(timeout)) });
 
 // Only URLs of photos in this app's Firebase Storage bucket are accepted.
 const isAllowedPhotoUrl = (value) => {
@@ -115,48 +124,77 @@ const mapStatus = (status) => {
 	return "queued";
 };
 
-// Combine several predictions into the workflow-run shape the headshot pages
-// and the saved Firestore records already use.
-const toRunShape = (predictions, { sampleUrls = [], gender = "", imageStyle = "" } = {}) => {
-	const input = { gender, image_style: imageStyle };
-	sampleUrls.forEach((url, index) => {
-		input[index === 0 ? "sample_image_url" : `sample_image_url_${index}`] = url;
-	});
-
-	const statuses = predictions.map((p) => mapStatus(p.status));
-	const allDone = statuses.every((s) => s === "succeeded" || s === "failed");
-	const images = predictions.flatMap((p) => (mapStatus(p.status) === "succeeded" ? outputUrls(p) : []));
-	let status;
-	if (!allDone) {
-		status = statuses.includes("running") ? "running" : "queued";
-	} else {
-		status = images.length > 0 ? "succeeded" : "failed";
-	}
-
-	const times = (key) => predictions.map((p) => p[key]).filter(Boolean).sort();
-	const created = times("created_at");
-	const started = times("started_at");
-	const completed = times("completed_at");
-
-	return {
-		id: RUN_PREFIX + predictions.map((p) => p.id).join("-"),
-		status,
-		created_at: created[0] || null,
-		started_at: started[0] || null,
-		ended_at: allDone && completed.length ? completed[completed.length - 1] : null,
-		input,
-		output: { face_generations: images },
-		error: status === "failed" ? "Headshot generation failed." : null,
-	};
+const isFinished = (prediction) => {
+	const status = mapStatus(prediction.status);
+	return status === "succeeded" || status === "failed";
 };
 
-const startPrediction = async ({ photoUrl, gender, background, seed }) => {
-	const response = await fetchWithTimeout(
+const parseRetryAfter = (value) => {
+	if (value === null || value === undefined) return null;
+	const text = String(value).trim();
+	if (!text) return null;
+	if (/^\d+(\.\d+)?$/.test(text)) return Number(text) * 1000;
+	// HTTP-date, the other format allowed by the Retry-After header.
+	if (/^[A-Za-z]{3},/.test(text)) {
+		const date = Date.parse(text);
+		if (Number.isFinite(date)) return Math.max(0, date - timing.now());
+	}
+	return null;
+};
+
+const retryDelay = async (response, attempt) => {
+	const header = response.headers && typeof response.headers.get === "function"
+		? response.headers.get("retry-after")
+		: null;
+	const fromHeader = parseRetryAfter(header);
+	let body = null;
+	try {
+		body = await response.json();
+	} catch (e) {
+		// The body is optional; use the header or exponential backoff.
+	}
+	if (fromHeader !== null) return fromHeader;
+	if (body && typeof body.retry_after === "number" && Number.isFinite(body.retry_after) && body.retry_after >= 0) {
+		return body.retry_after * 1000;
+	}
+	return RETRY_BASE_MS * 2 ** (attempt - 1);
+};
+
+// Only HTTP 429 is retried: Replicate rejected that request, so retrying it
+// does not create a duplicate (and separately billed) prediction.
+const replicateRequest = async (url, buildOptions, deadline, failureMessage) => {
+	for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+		const remaining = deadline - timing.now();
+		if (remaining <= 0) {
+			const error = new Error("Headshot time budget exceeded");
+			error.code = "TIME_BUDGET";
+			throw error;
+		}
+		const response = await fetchWithTimeout(url, buildOptions(remaining), Math.min(REQUEST_TIMEOUT_MS, remaining));
+		if (response.status !== 429) return response;
+
+		const error = new Error(failureMessage);
+		error.upstreamStatus = 429;
+		const delay = await retryDelay(response, attempt);
+		if (attempt === MAX_ATTEMPTS || timing.now() + delay + MIN_START_TIME_MS > deadline) {
+			error.stop = true;
+			throw error;
+		}
+		await timing.sleep(delay);
+	}
+	throw new Error(failureMessage);
+};
+
+const waitSeconds = (maximum, remaining) =>
+	Math.max(1, Math.min(maximum, Math.floor((remaining - 2000) / 1000)));
+
+const startPrediction = async ({ photoUrl, gender, background, seed, deadline }) => {
+	const response = await replicateRequest(
 		`${REPLICATE_API_BASE}/models/${HEADSHOT_MODEL}/predictions`,
-		{
+		(remaining) => ({
 			method: "POST",
 			headers: replicateHeaders({
-				Prefer: `wait=${CREATE_WAIT_SECONDS}`,
+				Prefer: `wait=${waitSeconds(CREATE_WAIT_SECONDS, remaining)}`,
 				"Cancel-After": "5m",
 			}),
 			body: JSON.stringify({
@@ -169,7 +207,9 @@ const startPrediction = async ({ photoUrl, gender, background, seed }) => {
 					seed,
 				},
 			}),
-		}
+		}),
+		deadline,
+		"Replicate prediction failed to start"
 	);
 	if (!response.ok) {
 		const error = new Error("Replicate prediction failed to start");
@@ -181,6 +221,65 @@ const startPrediction = async ({ photoUrl, gender, background, seed }) => {
 		throw new Error("Replicate returned no prediction ID");
 	}
 	return prediction;
+};
+
+const getPrediction = async (id, deadline) => {
+	const response = await replicateRequest(
+		`${REPLICATE_API_BASE}/predictions/${id}`,
+		(remaining) => ({
+			method: "GET",
+			headers: replicateHeaders({ Prefer: `wait=${waitSeconds(POLL_WAIT_SECONDS, remaining)}` }),
+		}),
+		deadline,
+		"Failed to fetch prediction"
+	);
+	if (!response.ok) {
+		const error = new Error("Failed to fetch prediction");
+		error.upstreamStatus = response.status;
+		throw error;
+	}
+	return response.json();
+};
+
+// Combine several predictions into the workflow-run shape the headshot pages
+// and the saved Firestore records already use.
+const toRunShape = (predictions, { sampleUrls = [], gender = "", imageStyle = "", requestedCount = predictions.length } = {}) => {
+	const input = { gender, image_style: imageStyle };
+	sampleUrls.forEach((url, index) => {
+		input[index === 0 ? "sample_image_url" : `sample_image_url_${index}`] = url;
+	});
+
+	const statuses = predictions.map((p) => mapStatus(p.status));
+	const allDone = statuses.every((s) => s === "succeeded" || s === "failed");
+	const images = predictions.flatMap((p) => (mapStatus(p.status) === "succeeded" ? outputUrls(p) : []));
+	let status;
+	if (!allDone) {
+		status = statuses.includes("running") ? "running" : "queued";
+	} else if (images.length === 0) {
+		status = "failed";
+	} else {
+		status = images.length < requestedCount ? "partial" : "succeeded";
+	}
+
+	const times = (key) => predictions.map((p) => p[key]).filter(Boolean).sort();
+	const created = times("created_at");
+	const started = times("started_at");
+	const completed = times("completed_at");
+
+	return {
+		// The optional suffix preserves the requested count for later status checks.
+		id: RUN_PREFIX + predictions.map((p) => p.id).join("-") +
+			(requestedCount > predictions.length ? "-of" + requestedCount : ""),
+		requested_count: requestedCount,
+		generated_count: images.length,
+		status,
+		created_at: created[0] || null,
+		started_at: started[0] || null,
+		ended_at: allDone && completed.length ? completed[completed.length - 1] : null,
+		input,
+		output: { face_generations: images },
+		error: status === "failed" ? "Headshot generation failed." : null,
+	};
 };
 
 // @desc    Whether the signed-in user may use headshots (subscription or admin)
@@ -227,21 +326,59 @@ const createHeadshots = asyncHandler(async (req, res) => {
 			});
 		}
 
-		const results = await Promise.allSettled(jobs.map(startPrediction));
-		const predictions = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+		const deadline = timing.now() + GENERATION_BUDGET_MS;
+		const predictions = [];
+		let firstError = null;
+
+		// Generate one image at a time to avoid Replicate's rate limits.
+		for (let i = 0; i < jobs.length; i++) {
+			if (i > 0) {
+				if (deadline - timing.now() <= START_GAP_MS + MIN_START_TIME_MS) break;
+				await timing.sleep(START_GAP_MS);
+			}
+			if (i > 0 && deadline - timing.now() < MIN_START_TIME_MS) break;
+
+			let prediction;
+			try {
+				prediction = await startPrediction({ ...jobs[i], deadline });
+			} catch (error) {
+				logHeadshotError("prediction start", error, error.upstreamStatus);
+				if (!firstError) firstError = error;
+				if (error.stop || error.code === "TIME_BUDGET") break;
+				continue;
+			}
+			predictions.push(prediction);
+
+			// Keep waiting for a prediction that outlasted the synchronous request
+			// before starting the next one.
+			while (!isFinished(prediction)) {
+				if (deadline - timing.now() <= POLL_INTERVAL_MS + MIN_START_TIME_MS) break;
+				await timing.sleep(POLL_INTERVAL_MS);
+				try {
+					const updated = await getPrediction(prediction.id, deadline);
+					if (!updated || updated.id !== prediction.id) {
+						throw new Error("Invalid prediction response");
+					}
+					prediction = updated;
+					predictions[predictions.length - 1] = updated;
+				} catch (error) {
+					logHeadshotError("generation status", error, error.upstreamStatus);
+					break;
+				}
+			}
+
+			// If it is still running, save what exists. The detail page can poll
+			// the remaining prediction later. Stop here to keep concurrency at one.
+			if (!isFinished(prediction)) break;
+		}
+
 		if (predictions.length === 0) {
-			const failed = results.find((r) => r.status === "rejected");
 			const error = new Error("No headshot predictions started");
-			error.upstreamStatus = failed && failed.reason && failed.reason.upstreamStatus;
+			error.upstreamStatus = firstError && firstError.upstreamStatus;
 			throw error;
 		}
-		results.forEach((r) => {
-			if (r.status === "rejected") {
-				logHeadshotError("prediction start", r.reason, r.reason && r.reason.upstreamStatus);
-			}
-		});
 
-		res.json(toRunShape(predictions, { sampleUrls, gender: genderLabel, imageStyle }));
+		res.json(toRunShape(predictions, { sampleUrls, gender: genderLabel, imageStyle, requestedCount: count }));
 	} catch (error) {
 		if (error instanceof HeadshotError) {
 			return res.status(error.status).json({ message: error.message });
@@ -264,6 +401,12 @@ const getHeadshotRunDetails = asyncHandler(async (req, res) => {
 		const ids = workflow_run_id.startsWith(RUN_PREFIX)
 			? workflow_run_id.slice(RUN_PREFIX.length).split("-")
 			: [];
+		let requestedCount = null;
+		const countSuffix = ids.length > 1 && ids[ids.length - 1].match(/^of([1-8])$/);
+		if (countSuffix) {
+			requestedCount = Number(countSuffix[1]);
+			ids.pop();
+		}
 
 		// Runs created with Leap's retired APIs can no longer be loaded.
 		if (ids.length === 0 || ids.length > MAX_IMAGE_COUNT || !ids.every((id) => PREDICTION_ID.test(id))) {
@@ -274,26 +417,35 @@ const getHeadshotRunDetails = asyncHandler(async (req, res) => {
 		}
 
 		const predictions = [];
+		const deadline = timing.now() + STATUS_BUDGET_MS;
+		let unfinished = false;
 		for (const id of ids) {
-			const response = await fetchWithTimeout(`${REPLICATE_API_BASE}/predictions/${id}`, {
-				method: "GET",
-				headers: replicateHeaders({ Prefer: `wait=${POLL_WAIT_SECONDS}` }),
-			});
-			upstreamStatus = response.status;
-			if (response.status === 404) {
-				// Replicate deletes API prediction data about an hour after creation.
-				return res.status(410).json({
-					message:
-						"This headshot is no longer available from the image service. Please create a new headshot.",
-				});
+			try {
+				if (unfinished) throw Object.assign(new Error("Status time budget exceeded"), { code: "TIME_BUDGET" });
+				predictions.push(await getPrediction(id, deadline));
+			} catch (error) {
+				upstreamStatus = error.upstreamStatus;
+				if (error.upstreamStatus === 404) {
+					// Replicate deletes API prediction data about an hour after creation.
+					return res.status(410).json({
+						message:
+							"This headshot is no longer available from the image service. Please create a new headshot.",
+					});
+				}
+				if (error.code === "TIME_BUDGET") {
+					// Leave unread predictions pending so the frontend polls again
+					// instead of saving an incomplete result as final.
+					unfinished = true;
+					predictions.push({ id, status: "processing", output: null });
+					continue;
+				}
+				throw error;
 			}
-			if (!response.ok) {
-				throw new Error("Failed to fetch prediction");
-			}
-			predictions.push(await response.json());
 		}
 
-		res.json(toRunShape(predictions));
+		res.json(toRunShape(predictions, {
+			requestedCount: Math.max(requestedCount || 0, predictions.length),
+		}));
 	} catch (error) {
 		logHeadshotError("status", error, upstreamStatus);
 		res.status(502).json({

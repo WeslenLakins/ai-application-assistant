@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useSelector } from "react-redux";
 import { getAuth } from "firebase/auth";
@@ -19,6 +19,7 @@ import {
 import { db } from "../firebase.config";
 import Spinner from "../components/Spinner";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
+import { getRequestedCount, isPartialHeadshots, partialHeadshotMessage } from "../utils/headshotStatus";
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_POLLS = 36; // about 3 minutes
@@ -106,8 +107,12 @@ function Headshot() {
 			// Finished images that were already copied to Firebase Storage.
 			if (saved && Array.isArray(saved.outputUrls) && saved.outputUrls.length > 0) {
 				if (!cancelled) {
+					const requestedCount = getRequestedCount(saved, null, id);
 					setRunDetails({
-						status: "succeeded",
+						status: isPartialHeadshots(saved.status, requestedCount, saved.outputUrls.length)
+							? "partial"
+							: "succeeded",
+						requested_count: requestedCount,
 						created_at: savedCreated,
 						started_at: null,
 						ended_at: null,
@@ -139,6 +144,7 @@ function Headshot() {
 					return;
 				}
 				const data = await response.json();
+				const requestedCount = getRequestedCount(saved, data, id);
 				let generated =
 					data.output && Array.isArray(data.output.face_generations)
 						? data.output.face_generations
@@ -149,7 +155,11 @@ function Headshot() {
 					generated = stored;
 					if (savedDoc && stored.some((url, i) => url !== data.output.face_generations[i])) {
 						try {
-							await updateDoc(savedDoc.ref, { outputUrls: stored, status: data.status });
+							await updateDoc(savedDoc.ref, {
+								outputUrls: stored,
+								status: isPartialHeadshots(data.status, requestedCount, stored.length) ? "partial" : data.status,
+								...(requestedCount ? { requestedCount } : {}),
+							});
 						} catch (error) {
 							console.error("Could not update saved headshot:", error);
 						}
@@ -159,6 +169,8 @@ function Headshot() {
 				if (cancelled) return;
 				setRunDetails({
 					...data,
+					status: isPartialHeadshots(data.status, requestedCount, generated.length) ? "partial" : data.status,
+					requested_count: requestedCount,
 					created_at: data.created_at || savedCreated,
 					input: { ...inputFromSaved, ...(data.input || {}) },
 					output: { face_generations: generated },
@@ -254,6 +266,12 @@ function Headshot() {
 			</div>
 			<div className='headshot-section'>
 				<h2>Generated Headshots</h2>
+				{isPartialHeadshots(runDetails.status, runDetails.requested_count, generated.length) && (
+					<div role='status' style={{ padding: "12px 16px", marginBottom: "16px", background: "#fff4ce", color: "#664d03", borderRadius: "6px" }}>
+						{partialHeadshotMessage(generated.length, runDetails.requested_count)}{" "}
+						<Link to='/new-headshot'>Create new headshots</Link>
+					</div>
+				)}
 				<div className='headshot-output'>
 					{generated.length > 0 && !pending ? (
 						generated.map((url, index) => (
