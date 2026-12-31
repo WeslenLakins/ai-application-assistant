@@ -1,6 +1,6 @@
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 
-// Basic rate limiting for paid third-party API endpoints (Leap AI, Hunter.io).
+// Basic rate limiting for paid third-party API endpoints (headshots, Hunter.io).
 // Limits are counted per authenticated user, falling back to the client IP.
 // Note: on serverless hosting the counters live in each instance's memory,
 // so this is a basic safeguard rather than a strict global quota.

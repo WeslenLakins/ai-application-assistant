@@ -4,6 +4,7 @@ import {
 	getStorage,
 	ref,
 	uploadBytesResumable,
+	uploadBytes,
 	getDownloadURL,
 } from "firebase/storage";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
@@ -131,7 +132,17 @@ function NewHeadshot() {
 			const data = await response.json();
 
 			// After receiving the data, create a new document in Firestore
+			// Replicate removes generated images about an hour after creation, so
+			// copy finished images into Firebase Storage and keep those links.
+			const outputUrls = await storeGeneratedImages(
+				data.output && Array.isArray(data.output.face_generations)
+					? data.output.face_generations
+					: []
+			);
+
 			const workflowRunDoc = {
+				outputUrls,
+				provider: "replicate",
 				userId: auth.currentUser.uid,
 				workflowRunId: data.id,
 				gender: data.input.gender,
@@ -161,6 +172,33 @@ function NewHeadshot() {
 		} finally {
 			setLoading(false);
 		}
+	};
+
+	const storeGeneratedImages = async (urls) => {
+		const storage = getStorage();
+		const saved = await Promise.all(
+			urls.map(async (url, index) => {
+				try {
+					const response = await fetch(
+						`/api/leap-ai/image?url=${encodeURIComponent(url)}`,
+						{ headers: { Authorization: `Bearer ${user?.token}` } }
+					);
+					if (!response.ok) return url;
+					const blob = await response.blob();
+					const extension = blob.type === "image/png" ? "png" : "jpg";
+					const fileRef = ref(
+						storage,
+						`headshots/${auth.currentUser.uid}-${uuidv4()}-${index + 1}.${extension}`
+					);
+					await uploadBytes(fileRef, blob, { contentType: blob.type || "image/jpeg" });
+					return await getDownloadURL(fileRef);
+				} catch (error) {
+					console.error("Could not save a generated headshot:", error);
+					return url;
+				}
+			})
+		);
+		return saved;
 	};
 
 	const onMutate = (e) => {
@@ -228,8 +266,10 @@ function NewHeadshot() {
 							<option value='Professional Headshot'>
 								Professional Headshot
 							</option>
-							<option value='Astronaut'>Astronaut</option>
-							<option value='Futuristic'>Futuristic</option>
+							<option value='Office Background'>Office Background</option>
+							<option value='Studio Gray Background'>Studio Gray Background</option>
+							<option value='White Background'>White Background</option>
+							<option value='Dark Background'>Dark Background</option>
 						</select>
 					</div>
 					{/* File Upload */}

@@ -5,23 +5,25 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 
 process.env.JWT_SECRET = 'test-jwt-secret';
-process.env.LEAPAI_API_KEY = 'leap_test_key_not_real';
-delete process.env.LEAPAI_HEADSHOT_MODEL;
-delete process.env.LEAPAI_HEADSHOT_COUNT;
+process.env.REPLICATE_API_TOKEN = 'r8_test_token_not_real';
+delete process.env.HEADSHOT_IMAGE_COUNT;
 
-const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
 const STORAGE = 'https://firebasestorage.googleapis.com/v0/b/headshot-generator.appspot.com/o/images%2F';
+const MODEL_URL = 'https://api.replicate.com/v1/models/flux-kontext-apps/professional-headshot/predictions';
 
 let users = {};
 let activeSubscribers = new Set();
 let calls = [];
-let photoBytes = JPEG;
-let leapGenerationStatus = 201;
-let generationRecord = null;
+let createStatus = 201;
+let finishOnCreate = true;
+let predictions = {};
+let nextId = 1;
+let imageStatus = 200;
 
 const jsonResponse = (status, body) => ({
 	ok: status >= 200 && status < 300,
 	status,
+	headers: { get: () => 'application/json' },
 	json: async () => body,
 	buffer: async () => Buffer.from(JSON.stringify(body)),
 });
@@ -29,41 +31,40 @@ const jsonResponse = (status, body) => ({
 const mockFetch = async (url, options = {}) => {
 	url = String(url);
 	calls.push({ url, options });
-	if (url.startsWith(STORAGE)) {
-		return { ok: true, status: 200, buffer: async () => photoBytes, json: async () => ({}) };
-	}
-	if (url.startsWith('https://api.tryleap.ai/v1/files?')) {
-		const n = calls.filter((c) => c.url.startsWith('https://api.tryleap.ai/v1/files?')).length;
-		return jsonResponse(200, { id: 'file_' + String(n).padStart(24, 'a'), url: 'https://api.tryleap.ai/files/in' + n });
-	}
-	if (url === 'https://api.tryleap.ai/v1/generations') {
-		if (leapGenerationStatus !== 201) return jsonResponse(leapGenerationStatus, { error: { code: 'insufficient_credits' } });
+	if (url === MODEL_URL) {
+		if (createStatus !== 201) return jsonResponse(createStatus, { detail: 'Insufficient credit r8_test_token_not_real' });
+		const id = 'pred' + String(nextId++).padStart(20, '0');
 		const body = JSON.parse(options.body);
-		generationRecord = {
-			id: 'gen_7Hq2mVx9Lr4Kp8Tn3Wc6Yb1D',
-			status: 'queued',
+		const prediction = {
+			id,
+			status: finishOnCreate ? 'succeeded' : 'processing',
 			input: body.input,
-			output: [],
-			created_at: '2026-12-30T18:00:00.000Z',
-			started_at: null,
-			completed_at: null,
+			output: finishOnCreate ? 'https://replicate.delivery/xezq/out-' + id + '.jpg' : null,
+			created_at: '2026-12-31T03:00:00.000Z',
+			started_at: '2026-12-31T03:00:01.000Z',
+			completed_at: finishOnCreate ? '2026-12-31T03:00:08.000Z' : null,
 		};
-		return jsonResponse(201, generationRecord);
+		predictions[id] = prediction;
+		return jsonResponse(201, prediction);
 	}
-	if (url.startsWith('https://api.tryleap.ai/v1/generations/')) {
+	const m = url.match(/^https:\/\/api\.replicate\.com\/v1\/predictions\/([a-z0-9]+)$/);
+	if (m) {
+		const p = predictions[m[1]];
+		if (!p) return jsonResponse(404, { detail: 'not found' });
 		return jsonResponse(200, {
-			...generationRecord,
+			...p,
 			status: 'succeeded',
-			started_at: '2026-12-30T18:00:01.000Z',
-			completed_at: '2026-12-30T18:00:40.000Z',
-			output: [
-				{ type: 'image', url: 'https://api.tryleap.ai/files/out1' },
-				{ type: 'image', url: 'https://api.tryleap.ai/files/out2' },
-			],
+			output: 'https://replicate.delivery/xezq/out-' + p.id + '.jpg',
+			completed_at: '2026-12-31T03:00:09.000Z',
 		});
 	}
-	if (/^https:\/\/api\.tryleap\.ai\/v1\/files\/file_/.test(url)) {
-		return jsonResponse(200, { id: url.split('/').pop(), url: 'https://api.tryleap.ai/files/signed-' + url.slice(-2) });
+	if (url.startsWith('https://replicate.delivery/')) {
+		return {
+			ok: imageStatus === 200,
+			status: imageStatus,
+			headers: { get: () => 'image/jpeg' },
+			buffer: async () => Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+		};
 	}
 	throw new Error('Unexpected fetch: ' + url);
 };
@@ -104,6 +105,7 @@ const ids = {
 	subscriber: '507f1f77bcf86cd799439011',
 	free: '507f1f77bcf86cd799439012',
 	admin: '507f1f77bcf86cd799439013',
+	subscriber2: '507f1f77bcf86cd799439014',
 };
 const tokens = Object.fromEntries(
 	Object.entries(ids).map(([k, id]) => [k, jwt.sign({ id }, process.env.JWT_SECRET)])
@@ -114,8 +116,9 @@ test.before(async () => {
 		[ids.subscriber]: { _id: ids.subscriber, id: ids.subscriber, name: 'Sub', isAdmin: false },
 		[ids.free]: { _id: ids.free, id: ids.free, name: 'Free', isAdmin: false },
 		[ids.admin]: { _id: ids.admin, id: ids.admin, name: 'Admin', isAdmin: true },
+		[ids.subscriber2]: { _id: ids.subscriber2, id: ids.subscriber2, name: 'Sub Two', isAdmin: false },
 	};
-	activeSubscribers = new Set([ids.subscriber]);
+	activeSubscribers = new Set([ids.subscriber, ids.subscriber2]);
 	server = await new Promise((resolve) => {
 		const s = app.listen(0, '127.0.0.1', () => resolve(s));
 	});
@@ -128,8 +131,10 @@ test.after(async () => {
 
 test.beforeEach(() => {
 	calls = [];
-	photoBytes = JPEG;
-	leapGenerationStatus = 201;
+	createStatus = 201;
+	finishOnCreate = true;
+	imageStatus = 200;
+	delete process.env.HEADSHOT_IMAGE_COUNT;
 });
 
 async function call(method, path, { auth, body } = {}) {
@@ -141,6 +146,10 @@ async function call(method, path, { auth, body } = {}) {
 		headers,
 		body: body === undefined ? undefined : JSON.stringify(body),
 	});
+	const type = response.headers.get('content-type') || '';
+	if (!type.includes('application/json')) {
+		return { status: response.status, type, bytes: Buffer.from(await response.arrayBuffer()) };
+	}
 	let data = null;
 	try {
 		data = await response.json();
@@ -148,11 +157,12 @@ async function call(method, path, { auth, body } = {}) {
 	return { status: response.status, data };
 }
 
-const headshotBody = (urls = [1, 2, 3, 4].map((i) => STORAGE + 'photo' + i + '.jpg?alt=media&token=t')) => ({
+const photo = (i) => STORAGE + 'photo' + i + '.jpg?alt=media&token=t';
+const headshotBody = (urls = [1, 2, 3, 4].map(photo), style = 'Professional Headshot', gender = 'female') => ({
 	workflow_id: 'wkf_7vwHTbRuZ8qaNZ',
 	input: {
-		gender: 'female',
-		image_style: 'Professional Headshot',
+		gender,
+		image_style: style,
 		sample_image_url: urls[0],
 		sample_image_url_1: urls[1],
 		sample_image_url_2: urls[2],
@@ -160,21 +170,22 @@ const headshotBody = (urls = [1, 2, 3, 4].map((i) => STORAGE + 'photo' + i + '.j
 	},
 });
 
-const leapCalls = () => calls.filter((c) => c.url.startsWith('https://api.tryleap.ai/'));
+const creates = () => calls.filter((c) => c.url === MODEL_URL);
 
-test('headshots: unauthenticated requests get 401 and Leap is not called', async () => {
+test('headshots: unauthenticated requests get 401 and Replicate is not called', async () => {
 	assert.equal((await call('POST', '/api/leap-ai', { body: headshotBody() })).status, 401);
-	assert.equal((await call('GET', '/api/leap-ai/runs/gen_7Hq2mVx9Lr4Kp8Tn3Wc6Yb1D')).status, 401);
+	assert.equal((await call('GET', '/api/leap-ai/runs/rpl-pred00000000000000000001')).status, 401);
 	assert.equal((await call('GET', '/api/leap-ai/access')).status, 401);
+	assert.equal((await call('GET', '/api/leap-ai/image?url=https%3A%2F%2Freplicate.delivery%2Fx.jpg')).status, 401);
 	assert.equal(calls.length, 0);
 });
 
-test('headshots: non-subscriber gets 402 and nothing is sent to Leap or Storage', async () => {
+test('headshots: non-subscriber gets 402 and Replicate is not called', async () => {
 	const res = await call('POST', '/api/leap-ai', { auth: tokens.free, body: headshotBody() });
 	assert.equal(res.status, 402);
 	assert.match(res.data.message, /subscription/i);
-	const status = await call('GET', '/api/leap-ai/runs/gen_7Hq2mVx9Lr4Kp8Tn3Wc6Yb1D', { auth: tokens.free });
-	assert.equal(status.status, 402);
+	assert.equal((await call('GET', '/api/leap-ai/runs/rpl-pred00000000000000000001', { auth: tokens.free })).status, 402);
+	assert.equal((await call('GET', '/api/leap-ai/image?url=https%3A%2F%2Freplicate.delivery%2Fx.jpg', { auth: tokens.free })).status, 402);
 	assert.equal(calls.length, 0);
 });
 
@@ -184,33 +195,49 @@ test('headshots: access endpoint reports subscription status, admins allowed', a
 	assert.deepEqual((await call('GET', '/api/leap-ai/access', { auth: tokens.admin })).data, { allowed: true });
 });
 
-test('headshots: subscriber photos are uploaded to Leap and a headshot generation is started', async () => {
+test('headshots: subscriber gets 4 images by default, cycling through the uploaded photos', async () => {
 	const res = await call('POST', '/api/leap-ai', { auth: tokens.subscriber, body: headshotBody() });
 	assert.equal(res.status, 200);
-	assert.equal(calls.filter((c) => c.url.startsWith(STORAGE)).length, 4);
-	const uploads = calls.filter((c) => c.url.startsWith('https://api.tryleap.ai/v1/files?'));
-	assert.equal(uploads.length, 4);
-	assert.equal(uploads[0].options.headers['Content-Type'], 'image/jpeg');
-	assert.equal(uploads[0].options.headers['x-api-key'], 'leap_test_key_not_real');
-	const gen = calls.find((c) => c.url === 'https://api.tryleap.ai/v1/generations');
-	const body = JSON.parse(gen.options.body);
-	assert.equal(body.model, 'leap/headshot@5');
-	assert.equal(body.input.photos.length, 4);
-	assert.ok(body.input.photos.every((id) => /^file_[0-9A-Za-z]{24}$/.test(id)));
-	assert.equal(body.input.style, 'corporate');
-	assert.equal(body.input.n, 4);
-	assert.deepEqual(Object.keys(body).sort(), ['input', 'model']);
-	assert.ok(gen.options.headers['Idempotency-Key']);
-	assert.ok(!calls.some((c) => c.url.includes('api.workflows.tryleap.ai')));
+	const started = creates();
+	assert.equal(started.length, 4);
+	const inputs = started.map((c) => JSON.parse(c.options.body).input);
+	assert.deepEqual(inputs.map((i) => i.input_image), [1, 2, 3, 4].map(photo));
+	for (const input of inputs) {
+		assert.equal(input.gender, 'female');
+		assert.equal(input.background, 'office');
+		assert.equal(input.aspect_ratio, '1:1');
+		assert.equal(input.output_format, 'jpg');
+		assert.equal(typeof input.seed, 'number');
+	}
+	assert.equal(new Set(inputs.map((i) => i.seed)).size > 1, true);
+	assert.equal(started[0].options.headers.Authorization, 'Bearer r8_test_token_not_real');
+	assert.match(started[0].options.headers.Prefer, /^wait=\d+$/);
+	assert.ok(!calls.some((c) => /tryleap/.test(c.url)));
 
 	// Response keeps the workflow-run shape the headshot pages and Firestore use.
-	assert.equal(res.data.id, 'gen_7Hq2mVx9Lr4Kp8Tn3Wc6Yb1D');
-	assert.equal(res.data.status, 'queued');
+	assert.match(res.data.id, /^rpl-(pred\d{20}-){3}pred\d{20}$/);
+	assert.equal(res.data.status, 'succeeded');
 	assert.equal(res.data.input.gender, 'female');
 	assert.equal(res.data.input.image_style, 'Professional Headshot');
-	assert.equal(res.data.input.sample_image_url, STORAGE + 'photo1.jpg?alt=media&token=t');
-	assert.equal(res.data.input.sample_image_url_3, STORAGE + 'photo4.jpg?alt=media&token=t');
-	assert.deepEqual(res.data.output.face_generations, []);
+	assert.equal(res.data.input.sample_image_url, photo(1));
+	assert.equal(res.data.input.sample_image_url_3, photo(4));
+	assert.equal(res.data.output.face_generations.length, 4);
+	assert.ok(res.data.output.face_generations.every((u) => u.startsWith('https://replicate.delivery/')));
+	assert.equal(res.data.created_at, '2026-12-31T03:00:00.000Z');
+});
+
+test('headshots: image count is configurable with HEADSHOT_IMAGE_COUNT', async () => {
+	process.env.HEADSHOT_IMAGE_COUNT = '2';
+	let res = await call('POST', '/api/leap-ai', { auth: tokens.subscriber2, body: headshotBody([photo(1)]) });
+	assert.equal(res.status, 200);
+	assert.equal(creates().length, 2);
+	assert.deepEqual(creates().map((c) => JSON.parse(c.options.body).input.input_image), [photo(1), photo(1)]);
+	assert.equal(res.data.output.face_generations.length, 2);
+
+	calls = [];
+	process.env.HEADSHOT_IMAGE_COUNT = '50';
+	res = await call('POST', '/api/leap-ai', { auth: tokens.subscriber2, body: headshotBody() });
+	assert.equal(creates().length, 8);
 });
 
 test('headshots: admin without subscription can generate', async () => {
@@ -218,15 +245,21 @@ test('headshots: admin without subscription can generate', async () => {
 	assert.equal(res.status, 200);
 });
 
-test('headshots: style choices map to Leap backdrops', async () => {
-	for (const [style, expected] of [['Astronaut', 'creative'], ['Futuristic', 'city']]) {
+test('headshots: styles map to backgrounds and gender "other" maps to none', async () => {
+	const cases = [
+		['Office Background', 'office'],
+		['Studio Gray Background', 'gray'],
+		['White Background', 'white'],
+		['Dark Background', 'black'],
+		['Astronaut', 'black'],
+	];
+	for (const [style, expected] of cases) {
 		calls = [];
-		const body = headshotBody();
-		body.input.image_style = style;
-		const res = await call('POST', '/api/leap-ai', { auth: tokens.admin, body });
-		assert.equal(res.status, 200);
-		const gen = calls.find((c) => c.url === 'https://api.tryleap.ai/v1/generations');
-		assert.equal(JSON.parse(gen.options.body).input.style, expected);
+		const res = await call('POST', '/api/leap-ai', { auth: tokens.admin, body: headshotBody(undefined, style, 'other') });
+		assert.equal(res.status, 200, style);
+		const input = JSON.parse(creates()[0].options.body).input;
+		assert.equal(input.background, expected, style);
+		assert.equal(input.gender, 'none');
 	}
 });
 
@@ -240,55 +273,59 @@ test('headshots: photo URLs outside the app storage bucket are rejected', async 
 		calls = [];
 		const res = await call('POST', '/api/leap-ai', { auth: tokens.admin, body: headshotBody([bad]) });
 		assert.equal(res.status, 400, bad);
-		assert.equal(leapCalls().length, 0, bad);
+		assert.equal(calls.length, 0, bad);
 	}
 });
 
 test('headshots: missing photos are rejected', async () => {
-	const res = await call('POST', '/api/leap-ai', { auth: tokens.admin, body: { input: {} } });
+	const res = await call('POST', '/api/leap-ai', { auth: tokens.subscriber, body: { input: {} } });
 	assert.equal(res.status, 400);
 	assert.equal(calls.length, 0);
 });
 
-test('headshots: non-image and oversized photos are rejected before calling Leap', async () => {
-	photoBytes = Buffer.from('<html>not an image</html>');
-	let res = await call('POST', '/api/leap-ai', { auth: tokens.admin, body: headshotBody() });
-	assert.equal(res.status, 400);
-	assert.equal(leapCalls().length, 0);
-
-	calls = [];
-	photoBytes = Buffer.concat([JPEG, Buffer.alloc(4 * 1024 * 1024)]);
-	res = await call('POST', '/api/leap-ai', { auth: tokens.admin, body: headshotBody() });
-	assert.equal(res.status, 400);
-	assert.match(res.data.message, /4 MB/);
-	assert.equal(leapCalls().length, 0);
-});
-
-test('headshots: Leap failure returns 502 without leaking details', async () => {
-	leapGenerationStatus = 402; // e.g. Leap account out of credit
+test('headshots: Replicate failure returns 502 without leaking details', async () => {
+	createStatus = 402; // e.g. account out of credit
 	const res = await call('POST', '/api/leap-ai', { auth: tokens.subscriber, body: headshotBody() });
 	assert.equal(res.status, 502);
 	assert.equal(res.data.message, 'Headshot generation failed, please try again.');
-	assert.doesNotMatch(JSON.stringify(res.data), /leap_test_key|insufficient_credits/);
+	assert.doesNotMatch(JSON.stringify(res.data), /r8_test_token|Insufficient credit/);
 });
 
-test('headshots: status returns generated images in the legacy shape', async () => {
-	await call('POST', '/api/leap-ai', { auth: tokens.subscriber, body: headshotBody() });
+test('headshots: pending runs report running, and status later returns finished images', async () => {
+	finishOnCreate = false;
+	const created = await call('POST', '/api/leap-ai', { auth: tokens.subscriber2, body: headshotBody() });
+	assert.equal(created.status, 200);
+	assert.equal(created.data.status, 'running');
+	assert.deepEqual(created.data.output.face_generations, []);
+
 	calls = [];
-	const res = await call('GET', '/api/leap-ai/runs/gen_7Hq2mVx9Lr4Kp8Tn3Wc6Yb1D', { auth: tokens.subscriber });
+	const res = await call('GET', '/api/leap-ai/runs/' + created.data.id, { auth: tokens.subscriber2 });
 	assert.equal(res.status, 200);
+	assert.equal(res.data.id, created.data.id);
 	assert.equal(res.data.status, 'succeeded');
-	assert.equal(res.data.ended_at, '2026-12-30T18:00:40.000Z');
-	assert.deepEqual(res.data.output.face_generations, [
-		'https://api.tryleap.ai/files/out1',
-		'https://api.tryleap.ai/files/out2',
-	]);
-	assert.equal(Object.keys(res.data.input).filter((k) => k.startsWith('sample_image_url')).length, 4);
+	assert.equal(res.data.output.face_generations.length, 4);
+	assert.equal(res.data.ended_at, '2026-12-31T03:00:09.000Z');
 });
 
-test('headshots: runs from the retired Workflows API return 410 without calling Leap', async () => {
-	const res = await call('GET', '/api/leap-ai/runs/3f2b1c9e-1111-2222-3333-444455556666', { auth: tokens.subscriber });
-	assert.equal(res.status, 410);
-	assert.match(res.data.message, /retired/);
+test('headshots: runs from the retired Leap services return 410 without calling Replicate', async () => {
+	for (const old of ['gen_7Hq2mVx9Lr4Kp8Tn3Wc6Yb1D', '3f2b1c9e-1111-2222-3333-444455556666', 'rpl-../secret']) {
+		const res = await call('GET', '/api/leap-ai/runs/' + encodeURIComponent(old), { auth: tokens.subscriber });
+		assert.equal(res.status, 410, old);
+		assert.match(res.data.message, /retired/);
+	}
+	assert.equal(calls.length, 0);
+});
+
+test('headshots: image proxy streams Replicate output images only', async () => {
+	const ok = await call('GET', '/api/leap-ai/image?url=' + encodeURIComponent('https://replicate.delivery/xezq/a.jpg'), { auth: tokens.subscriber });
+	assert.equal(ok.status, 200);
+	assert.equal(ok.type, 'image/jpeg');
+	assert.equal(ok.bytes.length, 4);
+
+	calls = [];
+	for (const bad of ['https://example.com/a.jpg', 'https://replicate.delivery.example.com/a.jpg', 'http://replicate.delivery/a.jpg']) {
+		const res = await call('GET', '/api/leap-ai/image?url=' + encodeURIComponent(bad), { auth: tokens.subscriber });
+		assert.equal(res.status, 400, bad);
+	}
 	assert.equal(calls.length, 0);
 });
