@@ -4,6 +4,7 @@ import {
 	getStorage,
 	ref,
 	uploadBytesResumable,
+	uploadBytes,
 	getDownloadURL,
 } from "firebase/storage";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
@@ -13,6 +14,8 @@ import { useSelector } from "react-redux";
 import Spinner from "../components/Spinner";
 import { toast } from "react-toastify";
 import { v4 as uuidv4 } from "uuid";
+import HeadshotUpgrade from "../components/HeadshotUpgrade";
+import useHeadshotAccess from "../hooks/useHeadshotAccess";
 
 function NewHeadshot() {
 	const [loading, setLoading] = useState(false);
@@ -25,6 +28,8 @@ function NewHeadshot() {
 	const { imageStyle, subjectType, imageUrls } = formData;
 
 	const { user } = useSelector((state) => state.auth);
+	const { checking, allowed, accessError, setAllowed } = useHeadshotAccess(user);
+	const [upgradeMessage, setUpgradeMessage] = useState(null);
 
 	const auth = getAuth();
 	const navigate = useNavigate();
@@ -112,14 +117,32 @@ function NewHeadshot() {
 				body: JSON.stringify(body),
 			});
 
+			if (response.status === 402) {
+				const data = await response.json().catch(() => ({}));
+				setUpgradeMessage(data.message || null);
+				setAllowed(false);
+				return;
+			}
+
 			if (!response.ok) {
-				throw new Error(`HTTP error! status: ${response.status}`);
+				const data = await response.json().catch(() => ({}));
+				throw new Error(data.message || `HTTP error! status: ${response.status}`);
 			}
 
 			const data = await response.json();
 
 			// After receiving the data, create a new document in Firestore
+			// Replicate removes generated images about an hour after creation, so
+			// copy finished images into Firebase Storage and keep those links.
+			const outputUrls = await storeGeneratedImages(
+				data.output && Array.isArray(data.output.face_generations)
+					? data.output.face_generations
+					: []
+			);
+
 			const workflowRunDoc = {
+				outputUrls,
+				provider: "replicate",
 				userId: auth.currentUser.uid,
 				workflowRunId: data.id,
 				gender: data.input.gender,
@@ -141,10 +164,41 @@ function NewHeadshot() {
 			);
 		} catch (error) {
 			console.error("Error:", error);
-			toast.error("Failed to upload images or create prompt.");
+			toast.error(
+				error.message && !/^HTTP error/.test(error.message) && !/fetch/i.test(error.message)
+					? error.message
+					: "Failed to upload images or create prompt."
+			);
 		} finally {
 			setLoading(false);
 		}
+	};
+
+	const storeGeneratedImages = async (urls) => {
+		const storage = getStorage();
+		const saved = await Promise.all(
+			urls.map(async (url, index) => {
+				try {
+					const response = await fetch(
+						`/api/leap-ai/image?url=${encodeURIComponent(url)}`,
+						{ headers: { Authorization: `Bearer ${user?.token}` } }
+					);
+					if (!response.ok) return url;
+					const blob = await response.blob();
+					const extension = blob.type === "image/png" ? "png" : "jpg";
+					const fileRef = ref(
+						storage,
+						`headshots/${auth.currentUser.uid}-${uuidv4()}-${index + 1}.${extension}`
+					);
+					await uploadBytes(fileRef, blob, { contentType: blob.type || "image/jpeg" });
+					return await getDownloadURL(fileRef);
+				} catch (error) {
+					console.error("Could not save a generated headshot:", error);
+					return url;
+				}
+			})
+		);
+		return saved;
 	};
 
 	const onMutate = (e) => {
@@ -156,8 +210,21 @@ function NewHeadshot() {
 		}
 	};
 
-	if (loading) {
+	if (loading || checking) {
 		return <Spinner />;
+	}
+
+	if (!allowed) {
+		return (
+			<div className='new-headshot-container'>
+				<header>
+					<p className='pageHeader'>New Headshot</p>
+				</header>
+				<main>
+					<HeadshotUpgrade message={upgradeMessage || accessError} />
+				</main>
+			</div>
+		);
 	}
 
 	return (
@@ -199,8 +266,10 @@ function NewHeadshot() {
 							<option value='Professional Headshot'>
 								Professional Headshot
 							</option>
-							<option value='Astronaut'>Astronaut</option>
-							<option value='Futuristic'>Futuristic</option>
+							<option value='Office Background'>Office Background</option>
+							<option value='Studio Gray Background'>Studio Gray Background</option>
+							<option value='White Background'>White Background</option>
+							<option value='Dark Background'>Dark Background</option>
 						</select>
 					</div>
 					{/* File Upload */}

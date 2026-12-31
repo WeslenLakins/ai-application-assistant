@@ -37,4 +37,17 @@ const requireNetworkingAccess = expressAsyncHandler(async (req, res, next) => {
 	});
 });
 
-module.exports = { findActiveSubscription, hasNetworkingAccess, requireNetworkingAccess };
+
+// Headshot generation is for subscribers. Admins may use it without a
+// subscription. Uses the same access rule as Connect Pro.
+const requireHeadshotAccess = expressAsyncHandler(async (req, res, next) => {
+	if (await hasNetworkingAccess(req.user)) {
+		return next();
+	}
+	return res.status(402).json({
+		message:
+			"Headshots require an active subscription. Please subscribe to generate professional headshots.",
+	});
+});
+
+module.exports = { findActiveSubscription, hasNetworkingAccess, requireNetworkingAccess, requireHeadshotAccess };
