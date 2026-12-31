@@ -230,6 +230,12 @@ test('outreach: subscriber gets a saved draft from the default model', async () 
 	assert.equal(openaiCalls[0].model, 'gpt-6-luna');
 	const prompt = openaiCalls[0].messages.map((m) => m.content).join('\n');
 	assert.match(prompt, /Do not invent facts about the contact/);
+	assert.match(prompt, /between 90 and 140 words/);
+	assert.match(prompt, /Name the contact's company explicitly in the email body: Example/);
+	assert.match(prompt, /contact's position in the email body: Engineer/);
+	assert.match(prompt, /Hello Pat," or "Hi Pat,"/);
+	assert.match(prompt, /sender's exact name on a new line: Sub Scriber/);
+	assert.match(prompt, /I hope this email finds you well/);
 	assert.match(prompt, /First name: Pat/);
 	assert.match(prompt, /networking or informational chat/);
 	assert.match(prompt, /Met at a meetup/);
@@ -300,4 +306,58 @@ test('cover letter free tier is unchanged: non-subscriber can still create a cov
 		body: { jobTitle: 'Analyst', company: 'Example', location: 'Remote', jobDescription: 'Analyze', resume: 'Resume' },
 	});
 	assert.equal(res.status, 201);
+});
+
+test('outreach prompt: uses context details and falls back to the search domain', () => {
+	const { buildPrompt } = require('../controllers/outreachController');
+	const base = {
+		purpose: 'referral',
+		contact: { firstName: '', lastName: '', position: '', department: '' },
+		company: '',
+		domain: 'example.com',
+		note: '',
+		senderName: 'Alex Morgan',
+	};
+	const withContext = buildPrompt({ ...base, context: 'Resume: Ran weekly email newsletters.' });
+	assert.match(withContext, /Name the contact's company explicitly in the email body: example.com/);
+	assert.match(withContext, /Include 1–2 concrete details/);
+	assert.match(withContext, /Ran weekly email newsletters/);
+	assert.match(withContext, /neutral greeting/);
+	assert.doesNotMatch(withContext, /contact's position in the email body/);
+
+	const withoutContext = buildPrompt({ ...base, context: '' });
+	assert.match(withoutContext, /No saved document was selected/);
+	assert.doesNotMatch(withoutContext, /Include 1–2 concrete details/);
+});
+
+test('outreach route: mismatched saved companies become background only', async () => {
+	const res = await call('POST', '/api/outreach', {
+		auth: tokens.subscriber,
+		body: { ...draftBody, purpose: 'followup', company: 'Other Company', domain: 'other.org', contextType: 'job', contextId: otherJobId },
+	});
+	assert.equal(res.status, 201);
+	const prompt = openaiCalls[0].messages[1].content;
+	assert.match(prompt, /saved document written for a different company \(Example Co\)/);
+	assert.match(prompt, /Frame the entire ask around the contact's own company, Other Company/);
+	assert.match(prompt, /Purpose: request a short networking or informational chat/);
+	assert.doesNotMatch(prompt, /Purpose: follow up on a job application/);
+	assert.match(prompt, /at most ONE short courtesy line/);
+
+	openaiCalls = [];
+	const same = await call('POST', '/api/outreach', {
+		auth: tokens.subscriber,
+		body: { ...draftBody, purpose: 'followup', company: 'Example Co', domain: 'example.com', contextType: 'job', contextId: otherJobId },
+	});
+	assert.equal(same.status, 201);
+	assert.match(openaiCalls[0].messages[1].content, /Purpose: follow up on a job application/);
+	assert.doesNotMatch(openaiCalls[0].messages[1].content, /different company/);
+});
+
+test('outreach: company matching ignores common suffixes, casing, and domains', () => {
+	const { isCompanyMismatch } = require('../controllers/outreachController');
+	assert.equal(isCompanyMismatch('Example Co', 'Example', 'example.com'), false);
+	assert.equal(isCompanyMismatch('Example, Inc.', '', 'https://www.example.com'), false);
+	assert.equal(isCompanyMismatch('Example Co', '', 'jobs.example.co.uk'), false);
+	assert.equal(isCompanyMismatch('Fictional Studio', 'Example Co', 'example.com'), true);
+	assert.equal(isCompanyMismatch('Fictional Studio', '', ''), false);
 });
