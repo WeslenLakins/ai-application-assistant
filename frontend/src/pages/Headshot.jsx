@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useSelector } from "react-redux";
-import { getAuth } from "firebase/auth";
+import { getAuth, onAuthStateChanged } from "firebase/auth";
 import {
 	collection,
 	query,
@@ -20,6 +20,7 @@ import { db } from "../firebase.config";
 import Spinner from "../components/Spinner";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
 import { getRequestedCount, isPartialHeadshots, partialHeadshotMessage } from "../utils/headshotStatus";
+import { availableImages, imageList, isReplicateUrl, temporaryImagesExpired } from "../utils/headshotImages";
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_POLLS = 36; // about 3 minutes
@@ -27,23 +28,47 @@ const MAX_POLLS = 36; // about 3 minutes
 const isPending = (status) =>
 	["queued", "running", "starting", "processing", "started", "pending"].includes(status);
 
+// On a direct load or reload, Firebase restores the signed-in user
+// asynchronously. The first notification tells us which user, if any, is ready.
+function waitForRestoredUser(auth) {
+	return new Promise((resolve, reject) => {
+		let resolved = false;
+		let unsubscribe = null;
+		unsubscribe = onAuthStateChanged(
+			auth,
+			(firebaseUser) => {
+				resolved = true;
+				if (unsubscribe) unsubscribe();
+				resolve(firebaseUser);
+			},
+			(error) => {
+				resolved = true;
+				if (unsubscribe) unsubscribe();
+				reject(error);
+			}
+		);
+		if (resolved && unsubscribe) unsubscribe();
+	});
+}
+
 // Copies finished images from Replicate into Firebase Storage, because
 // Replicate removes API output files about an hour after creation.
 async function saveGeneratedImages(urls, token, uid) {
 	const storage = getStorage();
 	return Promise.all(
 		urls.map(async (url, index) => {
+			if (!isReplicateUrl(url)) return url;
 			try {
 				const response = await fetch(
-					`/api/leap-ai/image?url=${encodeURIComponent(url)}`,
-					{ headers: { Authorization: `Bearer ${token}` } }
+					"/api/leap-ai/image?url=" + encodeURIComponent(url),
+					{ headers: { Authorization: "Bearer " + token } }
 				);
 				if (!response.ok) return url;
 				const blob = await response.blob();
 				const extension = blob.type === "image/png" ? "png" : "jpg";
 				const fileRef = ref(
 					storage,
-					`headshots/${uid}-${Date.now()}-${index + 1}.${extension}`
+					"headshots/" + uid + "-" + Date.now() + "-" + (index + 1) + "." + extension
 				);
 				await uploadBytes(fileRef, blob, { contentType: blob.type || "image/jpeg" });
 				return await getDownloadURL(fileRef);
@@ -63,6 +88,19 @@ async function findSavedRun(uid, runId) {
 	return snapshot.docs.find((doc) => doc.data().workflowRunId === runId) || null;
 }
 
+function HeadshotImage({ url, alt, download }) {
+	const [failed, setFailed] = useState(false);
+	useEffect(() => setFailed(false), [url]);
+	if (failed) {
+		return <p className="headshot-image-unavailable">This image is no longer available.</p>;
+	}
+	return (
+		<a href={url} download={download} target="_blank" rel="noopener noreferrer">
+			<img src={url} alt={alt} onError={() => setFailed(true)} />
+		</a>
+	);
+}
+
 function Headshot() {
 	const { id } = useParams(); // This ID should be the workflowRunId
 	const [runDetails, setRunDetails] = useState(null);
@@ -74,6 +112,9 @@ function Headshot() {
 		let cancelled = false;
 		let timer = null;
 		let polls = 0;
+		setRunDetails(null);
+		setLoadError(null);
+		setUpgradeMessage(null);
 
 		const showError = (message) => {
 			if (cancelled) return;
@@ -83,50 +124,104 @@ function Headshot() {
 
 		const fetchRunDetails = async () => {
 			const auth = getAuth();
-			const uid = auth.currentUser && auth.currentUser.uid;
+			let uid;
 			let savedDoc = null;
 			let saved = null;
 			try {
-				if (uid) {
-					savedDoc = await findSavedRun(uid, id);
-					saved = savedDoc ? savedDoc.data() : null;
+				const firebaseUser = await waitForRestoredUser(auth);
+				if (cancelled) return;
+				uid = firebaseUser && firebaseUser.uid;
+				if (!uid) {
+					showError("Please sign in again to view your headshots.");
+					return;
 				}
+				savedDoc = await findSavedRun(uid, id);
+				saved = savedDoc ? savedDoc.data() : null;
 			} catch (error) {
 				console.error("Could not read saved headshot:", error);
+				showError("Could not load your saved headshots. Please refresh the page and try again.");
+				return;
 			}
+			if (cancelled) return;
 
-			const savedInputs = saved && Array.isArray(saved.imageUrls) ? saved.imageUrls.filter(Boolean) : [];
+			const savedInputs = saved && Array.isArray(saved.imageUrls) ? imageList(saved.imageUrls) : [];
 			const inputFromSaved = {};
 			savedInputs.forEach((url, index) => {
-				inputFromSaved[index === 0 ? "sample_image_url" : `sample_image_url_${index}`] = url;
+				inputFromSaved[index === 0 ? "sample_image_url" : "sample_image_url_" + index] = url;
 			});
 			const savedCreated = saved && saved.createdAt && saved.createdAt.toDate
 				? saved.createdAt.toDate().toISOString()
 				: null;
 
-			// Finished images that were already copied to Firebase Storage.
-			if (saved && Array.isArray(saved.outputUrls) && saved.outputUrls.length > 0) {
-				if (!cancelled) {
-					const requestedCount = getRequestedCount(saved, null, id);
-					setRunDetails({
-						status: isPartialHeadshots(saved.status, requestedCount, saved.outputUrls.length)
-							? "partial"
-							: "succeeded",
-						requested_count: requestedCount,
-						created_at: savedCreated,
-						started_at: null,
-						ended_at: null,
-						input: inputFromSaved,
-						output: { face_generations: saved.outputUrls },
-					});
+			const showSaved = (urls, originalCount, latest = {}) => {
+				if (cancelled) return;
+				const requestedCount = getRequestedCount(saved, latest.data || null, id);
+				const created = savedCreated || (latest.data && latest.data.created_at) || null;
+				const images = latest.expired ? imageList(urls).filter((url) => !isReplicateUrl(url)) : availableImages(urls, created);
+				const missing = Math.max(0, originalCount - images.length);
+				let status = "succeeded";
+				if (images.length === 0) {
+					status = "unavailable";
+				} else if (isPartialHeadshots((latest.data && latest.data.status) || (saved && saved.status), requestedCount, originalCount)) {
+					status = "partial";
 				}
+				const apiInput = (latest.data && latest.data.input) || {};
+				setRunDetails({
+					status,
+					requested_count: requestedCount,
+					created_at: created || (latest.data && latest.data.created_at) || null,
+					started_at: (latest.data && latest.data.started_at) || null,
+					ended_at: (latest.data && latest.data.ended_at) || null,
+					input: { ...apiInput, ...inputFromSaved },
+					output: { face_generations: images },
+					unavailable_count: missing,
+				});
+			};
+
+			const persist = async (stored, status, requestedCount) => {
+				if (!savedDoc || !stored.some((url) => !isReplicateUrl(url))) return;
+				try {
+					await updateDoc(savedDoc.ref, {
+						outputUrls: stored,
+						status: isPartialHeadshots(status, requestedCount, stored.length) ? "partial" : status,
+						...(requestedCount ? { requestedCount } : {}),
+					});
+				} catch (error) {
+					console.error("Could not update saved headshot:", error);
+				}
+			};
+
+			const savedOutputs = saved ? imageList(saved.outputUrls) : [];
+			if (savedOutputs.length > 0) {
+				// Permanent copies always win, and never need the temporary service.
+				if (!savedOutputs.some(isReplicateUrl)) {
+					showSaved(savedOutputs, savedOutputs.length);
+					return;
+				}
+
+				if (temporaryImagesExpired(savedCreated)) {
+					showSaved(savedOutputs, savedOutputs.length, { expired: true });
+					return;
+				}
+
+				// Older record whose temporary images may still be available:
+				// keep existing permanent copies and try to copy the rest.
+				const stored = await saveGeneratedImages(savedOutputs, user?.token, uid);
+				const changed = stored.some((url, index) => url !== savedOutputs[index]);
+				if (changed) {
+					const requestedCount = getRequestedCount(saved, null, id) ||
+						(id.startsWith("rpl-") ? id.slice(4).split("-").filter((part) => !/^of[1-8]$/.test(part)).length : null);
+					const currentStatus = (saved && ["partial", "succeeded"].includes(saved.status)) ? saved.status : "succeeded";
+					await persist(stored, currentStatus, requestedCount);
+				}
+				showSaved(stored, stored.length);
 				return;
 			}
 
 			try {
-				const response = await fetch(`/api/leap-ai/runs/${id}`, {
+				const response = await fetch("/api/leap-ai/runs/" + id, {
 					headers: {
-						Authorization: `Bearer ${user?.token}`,
+						Authorization: "Bearer " + user?.token,
 					},
 				});
 				if (!response.ok) {
@@ -140,39 +235,40 @@ function Headshot() {
 						}
 						return;
 					}
+					if (response.status === 410 && saved) {
+						// The temporary images expired or belong to the retired service.
+						showSaved([], 0, { expired: true });
+						return;
+					}
 					showError(data.message || "Could not load headshot details.");
 					return;
 				}
 				const data = await response.json();
+				if (cancelled) return;
 				const requestedCount = getRequestedCount(saved, data, id);
-				let generated =
-					data.output && Array.isArray(data.output.face_generations)
-						? data.output.face_generations
-						: [];
+				const generated = data.output ? imageList(data.output.face_generations) : [];
 
-				if (generated.length > 0 && !isPending(data.status) && uid) {
-					const stored = await saveGeneratedImages(generated, user?.token, uid);
-					generated = stored;
-					if (savedDoc && stored.some((url, i) => url !== data.output.face_generations[i])) {
-						try {
-							await updateDoc(savedDoc.ref, {
-								outputUrls: stored,
-								status: isPartialHeadshots(data.status, requestedCount, stored.length) ? "partial" : data.status,
-								...(requestedCount ? { requestedCount } : {}),
-							});
-						} catch (error) {
-							console.error("Could not update saved headshot:", error);
-						}
+				if (generated.length > 0 && !isPending(data.status)) {
+					const created = savedCreated || data.created_at;
+					let stored;
+					let expired = temporaryImagesExpired(created);
+					if (expired) {
+						stored = generated.filter((url) => !isReplicateUrl(url));
+					} else {
+						stored = await saveGeneratedImages(generated, user?.token, uid);
+						await persist(stored, data.status, requestedCount);
 					}
+					expired = expired || temporaryImagesExpired(created);
+					showSaved(stored, generated.length, { data, expired });
+					return;
 				}
 
 				if (cancelled) return;
 				setRunDetails({
 					...data,
-					status: isPartialHeadshots(data.status, requestedCount, generated.length) ? "partial" : data.status,
 					requested_count: requestedCount,
 					created_at: data.created_at || savedCreated,
-					input: { ...inputFromSaved, ...(data.input || {}) },
+					input: { ...(data.input || {}), ...inputFromSaved },
 					output: { face_generations: generated },
 				});
 
@@ -254,14 +350,11 @@ function Headshot() {
 					{Object.keys(input)
 						.filter((key) => key.startsWith("sample_image_url") && input[key])
 						.map((key) => (
-							<a
-								key={key}
-								href={input[key]}
-								target='_blank'
-								rel='noopener noreferrer'>
-								<img src={input[key]} alt='Sample' />
-							</a>
+							<HeadshotImage key={key} url={input[key]} alt="Sample" />
 						))}
+					{!Object.keys(input).some((key) => key.startsWith("sample_image_url") && input[key]) && (
+						<p>No original images are available for this headshot set.</p>
+					)}
 				</div>
 			</div>
 			<div className='headshot-section'>
@@ -272,18 +365,29 @@ function Headshot() {
 						<Link to='/new-headshot'>Create new headshots</Link>
 					</div>
 				)}
+				{runDetails.unavailable_count > 0 && generated.length > 0 && (
+					<p role="status">
+						{runDetails.unavailable_count === 1
+							? "One image from this set is no longer available."
+							: runDetails.unavailable_count + " images from this set are no longer available."}{" "}
+						The saved images are shown below.
+					</p>
+				)}
 				<div className='headshot-output'>
 					{generated.length > 0 && !pending ? (
 						generated.map((url, index) => (
-							<a
-								key={index}
-								href={url}
-								download={`generated_headshot_${index + 1}.jpg`}
-								target='_blank'
-								rel='noopener noreferrer'>
-								<img src={url} alt={`Generated headshot ${index + 1}`} />
-							</a>
+							<HeadshotImage
+								key={url + "-" + index}
+								url={url}
+								download={"generated_headshot_" + (index + 1) + ".jpg"}
+								alt={"Generated headshot " + (index + 1)}
+							/>
 						))
+					) : runDetails.status === "unavailable" ? (
+						<div role="status">
+							<p>These headshots are no longer available because they were not saved permanently and the temporary images have expired.</p>
+							<Link to="/new-headshot">Create new headshots</Link>
+						</div>
 					) : (
 						<p>
 							{pending
