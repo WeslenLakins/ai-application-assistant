@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { collection, query, where, getDocs } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { getAuth, onAuthStateChanged } from "firebase/auth";
 import { useSelector } from "react-redux";
 import { FaPlus, FaCameraRetro } from "react-icons/fa";
 import { db } from "../firebase.config";
@@ -19,39 +19,63 @@ function Headshots() {
 	const { user } = useSelector((state) => state.auth);
 	const { checking, allowed, accessError } = useHeadshotAccess(user);
 
+	const [authReady, setAuthReady] = useState(false);
+
 	useEffect(() => {
-		const fetchWorkflowRuns = async () => {
-			try {
-				const q = query(
-					collection(db, "workflowRuns"),
-					where("userId", "==", auth.currentUser.uid)
-				);
-				const querySnapshot = await getDocs(q);
-				const runs = querySnapshot.docs.map((doc) => ({
-					id: doc.id,
-					...doc.data(),
-				}));
-				setWorkflowRuns(runs);
-			} catch (error) {
-				console.error("Error fetching workflow runs:", error);
-				toast.error("Failed to load headshots.");
+		if (!allowed) return undefined;
+		let cancelled = false;
+		setAuthReady(false);
+
+		// On a direct load or reload, Firebase restores the signed-in user
+		// asynchronously, so wait for its first notification before deciding.
+		const unsubscribe = onAuthStateChanged(
+			auth,
+			async (firebaseUser) => {
+				if (cancelled) return;
+				if (!firebaseUser) {
+					setWorkflowRuns([]);
+					setAuthReady(true);
+					navigate("/login");
+					return;
+				}
+				try {
+					const q = query(
+						collection(db, "workflowRuns"),
+						where("userId", "==", firebaseUser.uid)
+					);
+					const querySnapshot = await getDocs(q);
+					if (cancelled) return;
+					const runs = querySnapshot.docs.map((doc) => ({
+						id: doc.id,
+						...doc.data(),
+					}));
+					setWorkflowRuns(runs);
+				} catch (error) {
+					if (cancelled) return;
+					console.error("Error fetching workflow runs:", error);
+					toast.error("Failed to load headshots.");
+				} finally {
+					if (!cancelled) setAuthReady(true);
+				}
+			},
+			(error) => {
+				if (cancelled) return;
+				console.error("Error restoring Firebase session:", error);
+				navigate("/login");
 			}
+		);
+
+		return () => {
+			cancelled = true;
+			unsubscribe();
 		};
-
-		if (!allowed) return;
-
-		if (auth.currentUser) {
-			fetchWorkflowRuns();
-		} else {
-			navigate("/signin");
-		}
-	}, [auth.currentUser, navigate, allowed]);
+	}, [auth, navigate, allowed]);
 
 	const handleRunClick = (workflowRunId) => {
 		navigate(`/headshot/${workflowRunId}`);
 	};
 
-	if (checking) {
+	if (checking || (allowed && !authReady)) {
 		return <Spinner />;
 	}
 

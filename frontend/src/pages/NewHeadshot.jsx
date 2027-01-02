@@ -80,7 +80,7 @@ function NewHeadshot() {
 			if (user && isMounted.current) {
 				setFormData((prevState) => ({ ...prevState, userRef: user.uid }));
 			} else {
-				navigate("/signin");
+				navigate("/login");
 			}
 		});
 
