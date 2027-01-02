@@ -1,6 +1,6 @@
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 
-// Basic rate limiting for paid third-party API endpoints (headshots, Hunter.io).
+// Basic rate limiting for paid third-party API endpoints (headshots, Hunter.io, OpenAI Realtime).
 // Limits are counted per authenticated user, falling back to the client IP.
 // Note: on serverless hosting the counters live in each instance's memory,
 // so this is a basic safeguard rather than a strict global quota.
@@ -43,4 +43,30 @@ const outreachLimiter = createPaidApiLimiter({
 	limit: 30,
 });
 
-module.exports = { leapAiRunLimiter, leapAiStatusLimiter, domainSearchLimiter, outreachLimiter };
+// Minting OpenAI Realtime ephemeral client secrets (live voice sessions).
+const interviewRealtimeLimiter = createPaidApiLimiter({
+	windowMs: 60 * 60 * 1000,
+	limit: 12,
+});
+
+// Text interview fallback turns and interview planning/evaluation.
+const interviewTextLimiter = createPaidApiLimiter({
+	windowMs: 15 * 60 * 1000,
+	limit: 60,
+});
+
+// Public candidate screening endpoints (IP-keyed since candidates are unauthenticated).
+const publicScreeningLimiter = createPaidApiLimiter({
+	windowMs: 60 * 60 * 1000,
+	limit: 30,
+});
+
+module.exports = {
+	leapAiRunLimiter,
+	leapAiStatusLimiter,
+	domainSearchLimiter,
+	outreachLimiter,
+	interviewRealtimeLimiter,
+	interviewTextLimiter,
+	publicScreeningLimiter,
+};

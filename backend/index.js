@@ -41,6 +41,8 @@ app.use("/api/outreach", require("./routes/outreachRoutes"));
 app.use("/api/resumes", require("./routes/resumeRoutes"));
 app.use("/api/scratch-resumes", require("./routes/scratchResumeRoutes"));
 app.use("/api/leap-ai", require("./routes/leapAiRoutes"));
+app.use("/api/interviews", require("./routes/interviewRoutes"));
+app.use("/api/screening", require("./routes/screeningRoutes"));
 
 // Error Handler
 app.use(errorHandler);

@@ -35,6 +35,10 @@ import Contact from "./pages/Contact";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Cookies from "./pages/Cookies";
+import InterviewPractice from "./pages/InterviewPractice";
+import ScreeningDashboard from "./pages/ScreeningDashboard";
+import ScreeningCampaignDetail from "./pages/ScreeningCampaignDetail";
+import CandidateScreening from "./pages/CandidateScreening";
 
 function App() {
 	return (
@@ -62,6 +66,7 @@ function App() {
 							<Route path='/terms' element={<Terms />} />
 							<Route path='/privacy' element={<Privacy />} />
 							<Route path='/cookies' element={<Cookies />} />
+							<Route path='/screen/:token' element={<CandidateScreening />} />
 
 							<Route
 								path='/new-job'
@@ -115,6 +120,15 @@ function App() {
 							</Route>
 							<Route path='/headshot/:id' element={<PrivateRoute />}>
 								<Route path='/headshot/:id' element={<Headshot />} />
+							</Route>
+							<Route path='/interviews' element={<PrivateRoute />}>
+								<Route path='/interviews' element={<InterviewPractice />} />
+							</Route>
+							<Route path='/screening' element={<PrivateRoute />}>
+								<Route path='/screening' element={<ScreeningDashboard />} />
+							</Route>
+							<Route path='/screening/:campaignId' element={<PrivateRoute />}>
+								<Route path='/screening/:campaignId' element={<ScreeningCampaignDetail />} />
 							</Route>
 						</Routes>
 					</main>
