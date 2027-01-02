@@ -40,11 +40,25 @@ const truncate = (text, max = 160) => {
 
 const dbReady = () => mongoose.connection.readyState === 1;
 
+// On a cold start the first request can arrive before mongoose finishes
+// connecting. Wait briefly so the sitemap and crawler pages include posts.
+async function waitForDb(timeoutMs = 8000) {
+	if (dbReady()) return true;
+	const start = Date.now();
+	while (Date.now() - start < timeoutMs) {
+		await new Promise((r) => setTimeout(r, 150));
+		if (dbReady()) return true;
+	}
+	return dbReady();
+}
+
 // GET /sitemap.xml
 router.get("/sitemap.xml", async (req, res) => {
 	let posts = [];
+	let dbAvailable = false;
 	try {
-		if (dbReady()) {
+		if (await waitForDb()) {
+			dbAvailable = true;
 			posts = await Post.find({}).select("updatedAt createdAt").lean();
 		}
 	} catch (error) {
@@ -76,7 +90,12 @@ router.get("/sitemap.xml", async (req, res) => {
 		});
 
 	res.set("Content-Type", "application/xml; charset=utf-8");
-	res.set("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400");
+	res.set(
+		"Cache-Control",
+		dbAvailable
+			? "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+			: "no-store"
+	);
 	res.send(
 		'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
 			urls.join("\n") +
@@ -180,7 +199,7 @@ router.get("/prerender", async (req, res) => {
 	if (postMatch) {
 		let post = null;
 		try {
-			if (dbReady()) post = await Post.findById(postMatch[1]).lean();
+			if (await waitForDb()) post = await Post.findById(postMatch[1]).lean();
 		} catch (error) {
 			console.error("prerender: could not load post", error.message);
 		}
@@ -242,7 +261,7 @@ router.get("/prerender", async (req, res) => {
 		let body = "<h1>" + escapeHtml(staticPage.title.split(" | ")[0]) + "</h1>\n<p>" + escapeHtml(staticPage.description) + "</p>";
 		if (pathname === "/posts" || pathname === "/") {
 			try {
-				if (dbReady()) {
+				if (await waitForDb()) {
 					const posts = await Post.find({}).select("title headline createdAt").lean();
 					posts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 					if (posts.length) {
