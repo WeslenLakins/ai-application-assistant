@@ -6,7 +6,11 @@ const PURPOSES = [
 	{ value: "networking", label: "Networking / informational chat" },
 	{ value: "referral", label: "Referral request" },
 	{ value: "followup", label: "Follow-up on an application" },
+	{ value: "hiringManager", label: "Direct note to the hiring manager" },
+	{ value: "checkin", label: "Follow-up on an earlier outreach email" },
 ];
+
+export const PURPOSE_LABELS = Object.fromEntries(PURPOSES.map((p) => [p.value, p.label]));
 
 // mailto: links break in some email apps when they get too long.
 const MAX_MAILTO_LENGTH = 1800;
@@ -47,6 +51,9 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(null);
 	const [draft, setDraft] = useState(null);
+	const [followUp, setFollowUp] = useState(null);
+	const [followUpLoading, setFollowUpLoading] = useState(false);
+	const [followUpError, setFollowUpError] = useState(null);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -104,6 +111,8 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 				authConfig(token)
 			);
 			setDraft({ subject: response.data.subject, body: response.data.body });
+			setFollowUp(null);
+			setFollowUpError(null);
 		} catch (err) {
 			setError(errorMessage(err, "Could not generate a draft. Please try again."));
 		} finally {
@@ -116,6 +125,59 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 		try {
 			await navigator.clipboard.writeText(text);
 			toast.success("Draft copied");
+		} catch (err) {
+			toast.error("Could not copy. Please select the text and copy it manually.");
+		}
+	};
+
+	// Generate a short follow-up message for this contact, using the current
+	// draft as context. Uses the same paywalled outreach endpoint.
+	const generateFollowUp = async () => {
+		setFollowUpLoading(true);
+		setFollowUpError(null);
+		const [contextType, contextId] = context ? context.split(":") : ["", ""];
+		const excerpt = draft ? draft.body.slice(0, 600) : "";
+		const followUpNote = [
+			"Write a follow-up to this earlier email.",
+			draft && draft.subject ? "Earlier subject: " + draft.subject : "",
+			excerpt ? "Earlier email: " + excerpt : "",
+			note ? "Sender note: " + note : "",
+		]
+			.filter(Boolean)
+			.join("\n")
+			.slice(0, 1000);
+		try {
+			const response = await axios.post(
+				"/api/outreach",
+				{
+					purpose: "checkin",
+					contact: {
+						email: contact.value || "",
+						firstName: contact.first_name || "",
+						lastName: contact.last_name || "",
+						position: contact.position || "",
+						department: contact.department || "",
+					},
+					company: company || "",
+					domain: domain || "",
+					note: followUpNote,
+					contextType,
+					contextId,
+				},
+				authConfig(token)
+			);
+			setFollowUp({ subject: response.data.subject, body: response.data.body });
+		} catch (err) {
+			setFollowUpError(errorMessage(err, "Could not generate a follow-up. Please try again."));
+		} finally {
+			setFollowUpLoading(false);
+		}
+	};
+
+	const copyFollowUp = async () => {
+		try {
+			await navigator.clipboard.writeText("Subject: " + followUp.subject + "\n\n" + followUp.body);
+			toast.success("Follow-up copied");
 		} catch (err) {
 			toast.error("Could not copy. Please select the text and copy it manually.");
 		}
@@ -136,7 +198,7 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 			<form className='ui-form' onSubmit={generate}>
 				<div className='ui-field'>
 					<label className='ui-label' htmlFor='outreach-purpose'>
-						Purpose
+						Purpose / angle
 					</label>
 					<select
 						id='outreach-purpose'
@@ -237,6 +299,71 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 						AI Application Assistant never sends email for you. Review and edit
 						the draft, then send it yourself from your own email app.
 					</p>
+
+					<div className='outreach-followup'>
+						{!followUp && (
+							<button
+								type='button'
+								className='ui-btn ui-btn-secondary ui-btn-sm'
+								onClick={generateFollowUp}
+								disabled={followUpLoading}>
+								{followUpLoading ? "Writing follow-up..." : "Generate follow-up message"}
+							</button>
+						)}
+						{followUpError && (
+							<div role='alert' className='ui-alert ui-alert-danger'>
+								{followUpError}
+							</div>
+						)}
+						{followUp && (
+							<div className='outreach-result'>
+								<div className='ui-field'>
+									<label className='ui-label' htmlFor='outreach-followup-subject'>
+										Follow-up subject
+									</label>
+									<input
+										id='outreach-followup-subject'
+										type='text'
+										className='ui-input'
+										value={followUp.subject}
+										onChange={(e) => setFollowUp({ ...followUp, subject: e.target.value })}
+									/>
+								</div>
+								<div className='ui-field'>
+									<label className='ui-label' htmlFor='outreach-followup-body'>
+										Follow-up message
+									</label>
+									<textarea
+										id='outreach-followup-body'
+										className='ui-textarea'
+										rows={5}
+										value={followUp.body}
+										onChange={(e) => setFollowUp({ ...followUp, body: e.target.value })}
+									/>
+								</div>
+								<div className='workspace-actions'>
+									<button type='button' className='ui-btn ui-btn-primary ui-btn-sm' onClick={copyFollowUp}>
+										Copy Follow-up
+									</button>
+									<a
+										className='ui-btn ui-btn-secondary ui-btn-sm'
+										href={buildMailto(contact.value, followUp.subject, followUp.body)}>
+										Open in email app
+									</a>
+									<button
+										type='button'
+										className='ui-btn ui-btn-ghost ui-btn-sm'
+										onClick={generateFollowUp}
+										disabled={followUpLoading}>
+										{followUpLoading ? "Writing..." : "Rewrite follow-up"}
+									</button>
+								</div>
+								<p className='ui-field-hint'>
+									Send follow-ups as a reply in the same email thread when you can.
+								</p>
+							</div>
+						)}
+					</div>
 				</div>
 			)}
 		</div>

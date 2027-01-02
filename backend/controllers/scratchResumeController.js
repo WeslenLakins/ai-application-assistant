@@ -3,6 +3,8 @@ const ScratchResume = require("../models/scratchResumeModel");
 const User = require("../models/userModel");
 const { generateText } = require("../config/openai");
 const { wrapController } = require("../middleware/documentErrorMiddleware");
+const { buildScratchResumePrompt } = require("../common/documentPrompts");
+const { validateEditedText, requireValidId } = require("../common/documentEdits");
 
 
 // Function to clean skills arrays and ensure they match the enum values
@@ -166,95 +168,19 @@ const createScratchResume = asyncHandler(async (req, res) => {
 	const cleanedWork4Skills = mapSkillsToEnumValues(work4Skills);
 	const cleanedWork5Skills = mapSkillsToEnumValues(work5Skills);
 
-	// Generate the prompt to send to the OpenAI to generate the resume
-	const prompt = `You are an expert resume writer with over 20 years of experience. You will be given a Job Title, Company Name, Location, and a Job Description of a job a Job Applicant (the “Applicant”) is applying for along with information about the Applicant such as their Name, Email, Phone Number, Address, Education, and Work Experience. You will write a resume for the Applicant that aligns their past education and experiences with the requirements and qualifications listed in the Job Description of the position they are applying for. Rather than simply outlining the applicant's past experiences, you should quantify their achievements and contributions in a way that makes sense given the previous job titles the Applicant has held with various employers. What I mean by quantify their achievements and contributions is that you should quantify the impact of the work the Applicant likely did at their previous jobs given the title of the position and name of the company by using metrics that would be relevant to the job the Applicant is applying for. For example: 
-
-    Streamlined the handling of numerous technology and software licensing contracts increasing departmental efficiency in processing transactions 30% by leading the implementation of strategic legal frameworks.  
-    Reduced legal expenditure cutting costs 20% year-over-year by strategically managing and tracking work delegated outside counsel for cost-effectiveness. 
-    Enhanced company compliance securing a 100% success rate in audits by structuring, drafting, and overseeing the implementation of new company policies and procedures.  
-    Elevated research quality on data privacy laws for emerging technology contributing to 2 publications in reputable legal sources by drafting comprehensive memorandum referencing legislation such as HIPPA, the California Privacy Rights Act, and the GDPR. 
-    Led effective research projects coordinating three teams of 10 graduate-level students each to complete projects within deadlines by spearheading in-depth legal research assignments and delegating tasks according to skill set. 
-    Improved judicial decision-making support providing critical insights on over 100 legal filings by offering in-depth legal analyses and recommendations to the Judge. 
-    Strengthened litigation management and federal court procedure understanding aiding in the efficient progress of 50+ cases enhancing litigation management skills and learning the nuances of federal court. 
-     
-    Additionally, please make sure the only thing included in your response is the applicant’s resume you are creating. Do not use the word resume in the actual resume you create. Finally, ensure you adhere to the following resume writing rules when creating the resume:  
-    
-    1. Incorporate the right keywords and skills: Job descriptions usually have 43 keywords, but most candidates match only 51% of these. Utilize word cloud tools to identify and include relevant keywords naturally. Focus on both hard skills (60% included) and soft skills (only 28% included).  
-    2. Optimal Resume Length: 475-600 Words: Resumes within this range double the interviews compared to those outside it. 77% of resumes do not fall within this optimal word count. Avoid keyword stuffing and use word count tools to stay within the range.  
-    3. Avoid Buzzwords and Clichés: Over 51% of resumes include unnecessary buzzwords or clichés. These detract from the message and should be replaced with specific, experience-focused content. Removing clichés can significantly improve a resume.  
-     
-    JOB APPLICANT CONTACT INFORMATION: 
-    
-    First Name: ${firstName}
-    Last Name: ${lastName}
-    Email: ${email}
-    Phone: ${phone}
-    LinkedIn: ${linkedInUrl}
-    Github: ${githubUrl}
-    Address: ${address}
-    City: ${city}
-    State: ${state}
-    Zip: ${zip}
-
-    JOB APPLICANT EDUCATION:
-
-    school1: ${school1}
-	school1Location: ${school1Location}
-    school1StartDate: ${school1StartDate}
-    school1EndDate: ${school1EndDate}
-    school1Degree: ${school1Degree}
-    school2: ${school2}
-	school2Location: ${school2Location}
-    school2StartDate: ${school2StartDate}
-    school2EndDate: ${school2EndDate}
-    school2Degree: ${school2Degree}
-    school3: ${school3}
-	school3Location: ${school3Location}
-    school3StartDate: ${school3StartDate}
-    school3EndDate: ${school3EndDate}
-    school3Degree: ${school3Degree}
-
-    JOB APPLICANT WORK EXPERIENCE:
-
-    work1Company: ${work1Company}
-	work1Location: ${work1Location}
-    work1StartDate: ${work1StartDate}
-    work1EndDate: ${work1EndDate}
-    work1Title: ${work1Title}
-    work1Skills: ${cleanedWork1Skills}
-    work2Company: ${work2Company}
-	work2Location: ${work2Location}
-    work2StartDate: ${work2StartDate}
-    work2EndDate: ${work2EndDate}
-    work2Title: ${work2Title}
-    work2Skills: ${cleanedWork2Skills}
-    work3Company: ${work3Company}
-	work3Location: ${work3Location}
-    work3StartDate: ${work3StartDate}
-    work3EndDate: ${work3EndDate}
-    work3Title: ${work3Title}
-    work3Skills: ${cleanedWork3Skills}
-    work4Company: ${work4Company}
-	work4Location: ${work4Location}
-    work4StartDate: ${work4StartDate}
-    work4EndDate: ${work4EndDate}
-    work4Title: ${work4Title}
-    work4Skills: ${cleanedWork4Skills}
-    work5Company: ${work5Company}
-	work5Location: ${work5Location}
-    work5StartDate: ${work5StartDate}
-    work5EndDate: ${work5EndDate}
-    work5Title: ${work5Title}
-    work5Skills: ${cleanedWork5Skills}
-
-    POSITION JOB APPLICANT IS APPLYING FOR:
-
-    Job Title: ${jobTitle}
-    Company: ${company}
-    Location: ${location}
-    Job Description: ${jobDescription}
-
-    NEW RESUME:`;
+	// Generate the prompt to send to OpenAI.
+	const prompt = buildScratchResumePrompt({
+		jobTitle, company, location, jobDescription,
+		firstName, lastName, email, phone, linkedInUrl, githubUrl, address, city, state, zip,
+		school1, school1Location, school1StartDate, school1EndDate, school1Degree,
+		school2, school2Location, school2StartDate, school2EndDate, school2Degree,
+		school3, school3Location, school3StartDate, school3EndDate, school3Degree,
+		work1Company, work1Location, work1StartDate, work1EndDate, work1Title, work1Skills: cleanedWork1Skills,
+		work2Company, work2Location, work2StartDate, work2EndDate, work2Title, work2Skills: cleanedWork2Skills,
+		work3Company, work3Location, work3StartDate, work3EndDate, work3Title, work3Skills: cleanedWork3Skills,
+		work4Company, work4Location, work4StartDate, work4EndDate, work4Title, work4Skills: cleanedWork4Skills,
+		work5Company, work5Location, work5StartDate, work5EndDate, work5Title, work5Skills: cleanedWork5Skills,
+	});
 
 	// Generate the newResume using OpenAI.
 	const resume = await generateText(prompt);
@@ -382,8 +308,37 @@ const getScratchResumeById = asyncHandler(async (req, res) => {
 	res.status(200).json(scratchResume);
 });
 
+// @desc    Save the user's edits to a scratch resume
+// @route   PUT /api/scratch-resumes/:id
+// @access  Private
+
+const updateScratchResume = asyncHandler(async (req, res) => {
+	const user = await User.findById(req.user._id);
+	if (!user) {
+		res.status(401);
+		throw new Error("User not found");
+	}
+
+	requireValidId(req, res, "Scratch resume");
+	const scratchResume = await ScratchResume.findById(req.params.id);
+	if (!scratchResume) {
+		res.status(404);
+		throw new Error("Scratch resume not found");
+	}
+	if (scratchResume.user.toString() !== req.user._id.toString()) {
+		res.status(401);
+		throw new Error("You are not authorized to edit this scratch resume");
+	}
+
+	// Only the generated resume text can be edited.
+	scratchResume.scratchResume = validateEditedText(req.body && req.body.scratchResume, res, "resume");
+	const updated = await scratchResume.save();
+	res.status(200).json(updated);
+});
+
 module.exports = wrapController({
 	createScratchResume,
 	getScratchResumes,
 	getScratchResumeById,
+	updateScratchResume,
 });

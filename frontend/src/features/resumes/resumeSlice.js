@@ -67,9 +67,10 @@ export const resumeSlice = createSlice({
 			.addCase(createResume.pending, (state) => {
 				state.isLoading = true;
 			})
-			.addCase(createResume.fulfilled, (state) => {
+			.addCase(createResume.fulfilled, (state, action) => {
 				state.isLoading = false;
 				state.isSuccess = true;
+			  state.resume = action.payload
 			})
 			.addCase(createResume.rejected, (state, action) => {
 				state.isLoading = false;

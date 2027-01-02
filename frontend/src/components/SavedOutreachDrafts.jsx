@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from "react-toastify";
+import { buildMailto } from "./OutreachDraft";
+import { copyText } from "../utils/documentText";
 
 const PURPOSE_LABELS = {
 	networking: "Networking / informational chat",
 	referral: "Referral request",
 	followup: "Follow-up on an application",
+	hiringManager: "Direct note to the hiring manager",
+	checkin: "Follow-up on an earlier outreach email",
 };
 
 function SavedOutreachDrafts({ token }) {
@@ -26,6 +31,15 @@ function SavedOutreachDrafts({ token }) {
 		if (open) load();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open]);
+
+	const copy = async (d) => {
+		try {
+			await copyText("Subject: " + d.subject + "\n\n" + d.body);
+			toast.success("Draft copied");
+		} catch (err) {
+			toast.error("Could not copy. Please select the text and copy it manually.");
+		}
+	};
 
 	const remove = async (id) => {
 		try {
@@ -74,12 +88,27 @@ function SavedOutreachDrafts({ token }) {
 												: ""}
 										</p>
 									</div>
-									<button
-										type='button'
-										className='ui-btn ui-btn-danger-outline ui-btn-sm'
-										onClick={() => remove(d._id)}>
-										Delete
-									</button>
+									<div className='workspace-actions'>
+										<button
+											type='button'
+											className='ui-btn ui-btn-secondary ui-btn-sm'
+											onClick={() => copy(d)}>
+											Copy
+										</button>
+										{d.contactEmail && (
+											<a
+												className='ui-btn ui-btn-secondary ui-btn-sm'
+												href={buildMailto(d.contactEmail, d.subject, d.body)}>
+												Open in email app
+											</a>
+										)}
+										<button
+											type='button'
+											className='ui-btn ui-btn-danger-outline ui-btn-sm'
+											onClick={() => remove(d._id)}>
+											Delete
+										</button>
+									</div>
 								</div>
 								<p className='saved-draft-body'>{d.body}</p>
 							</article>

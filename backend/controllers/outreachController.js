@@ -11,6 +11,8 @@ const PURPOSES = {
 	networking: "request a short networking or informational chat",
 	referral: "politely ask whether the contact would consider referring the sender for a role",
 	followup: "follow up on a job application the sender already submitted",
+	hiringManager: "write directly to a hiring manager to express interest in a specific role and ask to be considered for it",
+	checkin: "send a short, polite follow-up to an earlier outreach email from the sender that has not received a reply",
 };
 
 const CONTEXT_TYPES = ["job", "resume", "scratchResume"];
@@ -106,13 +108,19 @@ function buildPrompt({ purpose, contact, company, domain, note, context, context
 
 	const companyName = company || domain;
 	const targetCompany = companyName || "the contact's company";
-	const purposeText = mismatch && purpose === "followup"
+	const purposeText = mismatch && (purpose === "followup" || purpose === "hiringManager")
 		? "request a short networking or informational chat"
 		: PURPOSES[purpose];
 	const details = [
 		contact.firstName ? `Greet the contact by their first name, using "Hello ${contact.firstName}," or "Hi ${contact.firstName},".` : 'The contact\'s name is missing. Use a neutral greeting such as "Hello,".',
 		companyName ? `Name the contact's company explicitly in the email body: ${companyName}.` : "",
 		contact.position ? `Refer naturally to the contact's position in the email body: ${contact.position}. Connect your reason for writing to that role.` : "",
+		purpose === "checkin"
+			? "This is a follow-up to an earlier outreach email. Keep it brief: 50 to 90 words in 2 short paragraphs. Politely reference the earlier message without guilt-tripping, add one useful detail or restate the ask in a fresh way, and do not repeat the original email."
+			: "",
+		purpose === "hiringManager" && !mismatch
+			? "Address the contact as the person who would make or influence the hiring decision. State the specific role the sender is interested in when it is known, briefly connect the sender's relevant background to it, and ask to be considered or to discuss the role."
+			: "",
 		mismatch
 			? "The sender selected a saved document written for a different company (" + contextCompany + "). Use it only as background about the sender. Include 1–2 concrete details, such as the general type of role the sender is interested in, a key skill, or a specific experience. Do not ask the contact for a referral, help, or information about " + contextCompany + ", and do not name that other company in the email or subject. Frame the entire ask around the contact's own company, " + targetCompany + ", for example a similar role or a conversation there. Do not claim that the sender applied to or has any history with " + targetCompany + " based on this document." + (purpose === "followup" ? " Write a short networking-style note asking for an informational conversation, not an application follow-up." : "")
 		: context

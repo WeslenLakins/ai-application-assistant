@@ -1,6 +1,8 @@
 const asyncHandler = require("express-async-handler");
 const { generateText } = require("../config/openai");
 const { wrapController } = require("../middleware/documentErrorMiddleware");
+const { buildResumeRevisionPrompt } = require("../common/documentPrompts");
+const { validateEditedText, requireValidId } = require("../common/documentEdits");
 const Resume = require("../models/resumeModel");
 const User = require("../models/userModel");
 
@@ -28,30 +30,8 @@ const createResume = asyncHandler(async (req, res) => {
 		throw new Error("User not found");
 	}
 
-	// Generate the prompt for the newResume to send to OpenAI
-	const prompt = `Your task is to craft a tailored resume for a Job Applicant (referred to as the “Applicant”) who is applying for a specific position. You will be provided with the Job Title, Company Name, Location, and Job Description of the vacancy, alongside the Applicant's current Resume. Your objective is to revise the Applicant's resume to closely align their education and prior work experiences with the job's requirements and desired qualifications. Achieve this by quantifying the Applicant's accomplishments and contributions in their previous roles, employing the formula: accomplished (X), as measured by (Y), by doing (Z). Maintain the examples provided as a guideline for quantifying achievements:
-
-  • Streamlined the handling of numerous technology and software licensing contracts increasing departmental efficiency in processing transactions 30% by leading the implementation of strategic legal frameworks. 
-  • Reduced legal expenditure cutting costs 20% year-over-year by strategically managing and tracking work delegated outside counsel for cost-effectiveness.
-  • Enhanced company compliance securing a 100% success rate in audits by structuring, drafting, and overseeing the implementation of new company policies and procedures.
-  • Elevated research quality on data privacy laws for emerging technology contributing to 2 publications in reputable legal sources by drafting comprehensive memorandum referencing legislation such as HIPPA, the California Privacy Rights Act, and the GDPR.
-  • Led effective research projects coordinating three teams of 10 graduate-level students each to complete projects within deadlines by spearheading in-depth legal research assignments and delegating tasks according to skill set.
-  • Improved judicial decision-making support providing critical insights on over 100 legal filings by offering in-depth legal analyses and recommendations to the Judge.
-  • Strengthened litigation management and federal court procedure understanding aiding in the efficient progress of 50+ cases enhancing litigation management skills and learning the nuances of federal court.
-
-  Ensure the new resume mirrors the language style and tone found in the job description to establish relevance and appeal. Format the revised resume to reflect the Applicant's current resume format, adopting a modern and professional tone appropriate for a contemporary workplace. The revamped resume must be concise, fitting within a one-page limit, unless the users current resume is longer than one-page, and should exclusively focus on resume content without including extraneous information.
-
-  Provide the necessary details as follows:
-  
-  Job title: ${jobTitle}
-  Company: ${company}
-  Location: ${location}
-  Job description: ${jobDescription}
-  
-  Current resume:
-  ${currentResume}
-  
-  New resume:`;
+	// Generate the prompt for the newResume to send to OpenAI.
+	const prompt = buildResumeRevisionPrompt({ jobTitle, company, location, jobDescription, currentResume });
 
 	// Generate the newResume using OpenAI.
 	const newResume = await generateText(prompt);
@@ -125,4 +105,32 @@ const getResumeById = asyncHandler(async (req, res) => {
 	res.status(200).json(resume);
 });
 
-module.exports = wrapController({ createResume, getResumes, getResumeById });
+// @desc    Save the user's edits to a revised resume
+// @route   PUT /api/resumes/:id
+// @access  Private
+
+const updateResume = asyncHandler(async (req, res) => {
+	const user = await User.findById(req.user._id);
+	if (!user) {
+		res.status(401);
+		throw new Error("User not found");
+	}
+
+	requireValidId(req, res, "Resume");
+	const resume = await Resume.findById(req.params.id);
+	if (!resume) {
+		res.status(404);
+		throw new Error("Resume not found");
+	}
+	if (resume.user.toString() !== req.user._id.toString()) {
+		res.status(401);
+		throw new Error("You are not authorized to edit this resume");
+	}
+
+	// Only the generated resume text can be edited.
+	resume.newResume = validateEditedText(req.body && req.body.newResume, res, "resume");
+	const updated = await resume.save();
+	res.status(200).json(updated);
+});
+
+module.exports = wrapController({ createResume, getResumes, getResumeById, updateResume });

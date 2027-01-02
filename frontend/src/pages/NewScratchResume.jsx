@@ -84,7 +84,7 @@ function NewScratchResume() {
 	const navigate = useNavigate();
 
 	const { user } = useSelector((state) => state.auth);
-	const { isLoading, isError, isSuccess, message } = useSelector(
+	const { isLoading, isError, isSuccess, message, scratchResume: createdResume } = useSelector(
 		(state) => state.scratchResume
 	);
 
@@ -130,9 +130,9 @@ function NewScratchResume() {
 		if (isSuccess) {
 			toast.success("New scratch resume created successfully!");
 			dispatch(reset());
-			navigate("/scratch-resumes");
+			navigate(createdResume && createdResume._id ? "/scratch-resume/" + createdResume._id : "/scratch-resumes");
 		}
-	}, [isError, isSuccess, dispatch, message, navigate]);
+	}, [isError, isSuccess, dispatch, message, navigate, createdResume]);
 
 	const updateSchool = (idx, field, value) => {
 		setSchools((prev) =>
