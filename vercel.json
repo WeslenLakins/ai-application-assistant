@@ -4,5 +4,42 @@
       "maxDuration": 300
     }
   },
-  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }]
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/sitemap.xml", "destination": "/api/seo/sitemap.xml" },
+    { "source": "/robots.txt", "destination": "/api/seo/robots.txt" },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterest|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|W3C_Validator).*"
+        }
+      ],
+      "destination": "/api/seo/prerender?path=/"
+    },
+    {
+      "source": "/:path(about|contact|posts|register|login|terms|privacy|cookies)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterest|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|W3C_Validator).*"
+        }
+      ],
+      "destination": "/api/seo/prerender?path=/:path"
+    },
+    {
+      "source": "/post/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterest|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|W3C_Validator).*"
+        }
+      ],
+      "destination": "/api/seo/prerender?path=/post/:id"
+    }
+  ]
 }

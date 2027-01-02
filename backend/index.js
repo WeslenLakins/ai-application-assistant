@@ -42,6 +42,12 @@ app.use("/api/resumes", require("./routes/resumeRoutes"));
 app.use("/api/scratch-resumes", require("./routes/scratchResumeRoutes"));
 app.use("/api/leap-ai", require("./routes/leapAiRoutes"));
 
+// SEO endpoints: /sitemap.xml and /robots.txt (rewritten here by vercel.json)
+// and /api/seo/prerender for link-preview crawlers.
+const seoRoutes = require("./routes/seoRoutes");
+app.use(seoRoutes);
+app.use("/api/seo", seoRoutes);
+
 // Error Handler
 app.use(errorHandler);
 

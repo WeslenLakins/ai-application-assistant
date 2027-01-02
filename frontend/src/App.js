@@ -4,6 +4,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { Analytics } from "@vercel/analytics/react";
 import Header from "./components/Header";
 import PrivateRoute from "./components/PrivateRoute";
+import RouteSeo from "./seo/RouteSeo";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -40,6 +41,7 @@ function App() {
 	return (
 		<>
 			<Router>
+				<RouteSeo />
 				<div className='app-shell'>
 					<Header />
 					<main className='app-main'>
