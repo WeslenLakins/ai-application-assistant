@@ -18,6 +18,7 @@ import {
 } from "firebase/storage";
 import { db } from "../firebase.config";
 import Spinner from "../components/Spinner";
+import BackButton from "../components/BackButton";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
 import { getRequestedCount, isPartialHeadshots, partialHeadshotMessage } from "../utils/headshotStatus";
 import { availableImages, imageList, isReplicateUrl, temporaryImagesExpired } from "../utils/headshotImages";
@@ -291,27 +292,35 @@ function Headshot() {
 
 	if (upgradeMessage) {
 		return (
-			<div className='headshot-container'>
-				<h1>Headshot</h1>
-				<HeadshotUpgrade message={upgradeMessage} />
+			<div className='workspace-page'>
+				<div className='site-container'>
+					<BackButton url='/headshots' label='Back to My Headshots' />
+					<h1 className='workspace-title'>Headshot</h1>
+					<HeadshotUpgrade message={upgradeMessage} />
+				</div>
 			</div>
 		);
 	}
 
 	if (loadError) {
 		return (
-			<div className='headshot-container'>
-				<h1>Headshot</h1>
-				<p>{loadError}</p>
+			<div className='workspace-page'>
+				<div className='site-container workspace-narrow'>
+					<BackButton url='/headshots' label='Back to My Headshots' />
+					<h1 className='workspace-title'>Headshot</h1>
+					<div className='ui-alert ui-alert-danger'>{loadError}</div>
+				</div>
 			</div>
 		);
 	}
 
 	if (!runDetails) {
 		return (
-			<div className='headshot-container'>
-				<h1>Loading Headshot Details...</h1>
-				<Spinner />
+			<div className='workspace-page'>
+				<div className='site-container workspace-narrow'>
+					<h1 className='workspace-title'>Loading Headshot Details...</h1>
+					<Spinner />
+				</div>
 			</div>
 		);
 	}
@@ -325,79 +334,119 @@ function Headshot() {
 	const formatTime = (value) => (value ? new Date(value).toLocaleString() : "N/A");
 
 	return (
-		<div className='headshot-container'>
-			<h1>Headshot ({formatTime(runDetails.created_at)})</h1>
-			<div className='headshot-detail'>
-				<p>
-					<strong>Run ID:</strong> {id}
-				</p>
-				<p>
-					<strong>Status:</strong> {runDetails.status}
-				</p>
-				<p>
-					<strong>Created At:</strong> {formatTime(runDetails.created_at)}
-				</p>
-				<p>
-					<strong>Started At:</strong> {formatTime(runDetails.started_at)}
-				</p>
-				<p>
-					<strong>Ended At:</strong> {formatTime(runDetails.ended_at)}
-				</p>
-			</div>
-			<div className='headshot-section'>
-				<h2>Input Images</h2>
-				<div className='headshot-images'>
-					{Object.keys(input)
-						.filter((key) => key.startsWith("sample_image_url") && input[key])
-						.map((key) => (
-							<HeadshotImage key={key} url={input[key]} alt="Sample" />
-						))}
-					{!Object.keys(input).some((key) => key.startsWith("sample_image_url") && input[key]) && (
-						<p>No original images are available for this headshot set.</p>
-					)}
-				</div>
-			</div>
-			<div className='headshot-section'>
-				<h2>Generated Headshots</h2>
-				{isPartialHeadshots(runDetails.status, runDetails.requested_count, generated.length) && (
-					<div role='status' style={{ padding: "12px 16px", marginBottom: "16px", background: "#fff4ce", color: "#664d03", borderRadius: "6px" }}>
-						{partialHeadshotMessage(generated.length, runDetails.requested_count)}{" "}
-						<Link to='/new-headshot'>Create new headshots</Link>
+		<div className='workspace-page'>
+			<div className='site-container'>
+				<BackButton url='/headshots' label='Back to My Headshots' />
+
+				<header className='workspace-header'>
+					<div className='section-eyebrow'>Headshot Set</div>
+					<h1 className='workspace-title'>
+						Headshot ({formatTime(runDetails.created_at)})
+					</h1>
+				</header>
+
+				<div className='doc-meta-grid'>
+					<div className='doc-meta-item'>
+						<div className='doc-meta-label'>Run ID</div>
+						<div className='doc-meta-value'>{id}</div>
 					</div>
-				)}
-				{runDetails.unavailable_count > 0 && generated.length > 0 && (
-					<p role="status">
-						{runDetails.unavailable_count === 1
-							? "One image from this set is no longer available."
-							: runDetails.unavailable_count + " images from this set are no longer available."}{" "}
-						The saved images are shown below.
-					</p>
-				)}
-				<div className='headshot-output'>
-					{generated.length > 0 && !pending ? (
-						generated.map((url, index) => (
-							<HeadshotImage
-								key={url + "-" + index}
-								url={url}
-								download={"generated_headshot_" + (index + 1) + ".jpg"}
-								alt={"Generated headshot " + (index + 1)}
-							/>
-						))
-					) : runDetails.status === "unavailable" ? (
-						<div role="status">
-							<p>These headshots are no longer available because they were not saved permanently and the temporary images have expired.</p>
-							<Link to="/new-headshot">Create new headshots</Link>
+					<div className='doc-meta-item'>
+						<div className='doc-meta-label'>Status</div>
+						<div className='doc-meta-value'>{runDetails.status}</div>
+					</div>
+					<div className='doc-meta-item'>
+						<div className='doc-meta-label'>Created At</div>
+						<div className='doc-meta-value'>
+							{formatTime(runDetails.created_at)}
 						</div>
-					) : (
-						<p>
-							{pending
-								? "Your headshots are still being created. This page updates automatically."
-								: runDetails.status === "failed"
-								? "This headshot could not be generated. Please try creating a new one."
-								: "No generated headshots are available."}
+					</div>
+				</div>
+
+				<section className='ui-card'>
+					<h2 className='ui-card-title'>Generated Headshots</h2>
+					{isPartialHeadshots(
+						runDetails.status,
+						runDetails.requested_count,
+						generated.length
+					) && (
+						<div
+							role='status'
+							className='ui-alert ui-alert-warning'
+							style={{ marginTop: "var(--space-3)", marginBottom: "var(--space-4)" }}>
+							<div>
+								{partialHeadshotMessage(
+									generated.length,
+									runDetails.requested_count
+								)}{" "}
+								<Link to='/new-headshot' className='auth-link'>
+									Create new headshots
+								</Link>
+							</div>
+						</div>
+					)}
+					{runDetails.unavailable_count > 0 && generated.length > 0 && (
+						<p role='status' className='ui-alert ui-alert-info' style={{ marginTop: "var(--space-3)", marginBottom: "var(--space-4)" }}>
+							{runDetails.unavailable_count === 1
+								? "One image from this set is no longer available."
+								: runDetails.unavailable_count +
+								  " images from this set are no longer available."}{" "}
+							The saved images are shown below.
 						</p>
 					)}
-				</div>
+					<div className='headshot-grid'>
+						{generated.length > 0 && !pending ? (
+							generated.map((url, index) => (
+								<div key={url + "-" + index} className='headshot-photo-card'>
+									<HeadshotImage
+										url={url}
+										download={"generated_headshot_" + (index + 1) + ".jpg"}
+										alt={"Generated headshot " + (index + 1)}
+									/>
+								</div>
+							))
+						) : runDetails.status === "unavailable" ? (
+							<div role='status' className='ui-alert ui-alert-warning'>
+								<div>
+									<p>
+										These headshots are no longer available because they were not
+										saved permanently and the temporary images have expired.
+									</p>
+									<Link to='/new-headshot' className='auth-link'>
+										Create new headshots
+									</Link>
+								</div>
+							</div>
+						) : (
+							<p className='ui-card-desc'>
+								{pending
+									? "Your headshots are still being created. This page updates automatically."
+									: runDetails.status === "failed"
+									? "This headshot could not be generated. Please try creating a new one."
+									: "No generated headshots are available."}
+							</p>
+						)}
+					</div>
+				</section>
+
+				<section className='ui-card'>
+					<h2 className='ui-card-title'>Input Images</h2>
+					<div className='headshot-grid'>
+						{Object.keys(input)
+							.filter((key) => key.startsWith("sample_image_url") && input[key])
+							.map((key) => (
+								<div key={key} className='headshot-photo-card'>
+									<HeadshotImage url={input[key]} alt='Sample' />
+								</div>
+							))}
+						{!Object.keys(input).some(
+							(key) => key.startsWith("sample_image_url") && input[key]
+						) && (
+							<p className='ui-card-desc'>
+								No original images are available for this headshot set.
+							</p>
+						)}
+					</div>
+				</section>
 			</div>
 		</div>
 	);

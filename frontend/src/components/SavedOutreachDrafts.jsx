@@ -37,30 +37,51 @@ function SavedOutreachDrafts({ token }) {
 	};
 
 	return (
-		<section className="saved-outreach">
-			<button type="button" className="btn btn-reverse" onClick={() => setOpen(!open)}>
-				{open ? "Hide saved outreach drafts" : "Show saved outreach drafts"}
-			</button>
+		<section className='ui-card' style={{ marginTop: "var(--space-6)" }}>
+			<div className='workspace-header workspace-header-row' style={{ marginBottom: open ? "var(--space-4)" : 0 }}>
+				<div>
+					<h2 className='ui-card-title'>Saved Outreach Drafts</h2>
+					<p className='ui-card-desc' style={{ marginBottom: 0 }}>
+						Revisit or remove outreach drafts you previously generated.
+					</p>
+				</div>
+				<button
+					type='button'
+					className='ui-btn ui-btn-secondary ui-btn-sm'
+					onClick={() => setOpen(!open)}>
+					{open ? "Hide saved drafts" : "Show saved drafts"}
+				</button>
+			</div>
+
 			{open && (
-				<div className="saved-outreach-list">
+				<div className='saved-drafts-grid'>
 					{drafts.length === 0 ? (
-						<p>No saved drafts yet.</p>
+						<p className='ui-card-desc'>No saved drafts yet.</p>
 					) : (
 						drafts.map((d) => (
-							<article key={d._id} className="saved-outreach-card">
-								<p>
-									<strong>{d.subject}</strong>
-								</p>
-								<p>
-									{PURPOSE_LABELS[d.purpose] || d.purpose}
-									{d.contactName || d.contactEmail ? ` · ${d.contactName || d.contactEmail}` : ""}
-									{d.company ? ` · ${d.company}` : ""}
-									{d.createdAt ? ` · ${new Date(d.createdAt).toLocaleDateString()}` : ""}
-								</p>
-								<p className="saved-outreach-body">{d.body}</p>
-								<button type="button" className="btn btn-reverse btn-sm" onClick={() => remove(d._id)}>
-									Delete
-								</button>
+							<article key={d._id} className='saved-draft-card'>
+								<div className='contact-card-head'>
+									<div>
+										<h3 className='contact-card-name'>{d.subject}</h3>
+										<p className='contact-card-role'>
+											{PURPOSE_LABELS[d.purpose] || d.purpose}
+											{d.contactName || d.contactEmail
+												? ` · ${d.contactName || d.contactEmail}`
+												: ""}
+											{d.company ? ` · ${d.company}` : ""}
+											{d.createdAt
+												? ` · ${new Date(d.createdAt).toLocaleDateString()}`
+												: ""}
+										</p>
+									</div>
+									<button
+										type='button'
+										className='ui-btn ui-btn-danger-outline ui-btn-sm'
+										onClick={() => remove(d._id)}>
+										Delete
+									</button>
+								</div>
+								<p className='saved-draft-body'>{d.body}</p>
 							</article>
 						))
 					)}

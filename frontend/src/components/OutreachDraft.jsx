@@ -122,19 +122,25 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 	};
 
 	return (
-		<div className="outreach-draft">
-			<div className="outreach-draft-header">
+		<div className='outreach-panel'>
+			<div className='outreach-panel-head'>
 				<h3>Draft outreach email to {contactLabel(contact)}</h3>
-				<button type="button" className="btn btn-reverse btn-sm" onClick={onClose}>
+				<button
+					type='button'
+					className='ui-btn ui-btn-ghost ui-btn-sm'
+					onClick={onClose}>
 					Close
 				</button>
 			</div>
-			<form onSubmit={generate}>
-				<div className="form-group">
-					<label htmlFor="outreach-purpose">Purpose</label>
+
+			<form className='ui-form' onSubmit={generate}>
+				<div className='ui-field'>
+					<label className='ui-label' htmlFor='outreach-purpose'>
+						Purpose
+					</label>
 					<select
-						id="outreach-purpose"
-						className="form-control"
+						id='outreach-purpose'
+						className='ui-select'
 						value={purpose}
 						onChange={(e) => setPurpose(e.target.value)}>
 						{PURPOSES.map((p) => (
@@ -144,14 +150,17 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 						))}
 					</select>
 				</div>
-				<div className="form-group">
-					<label htmlFor="outreach-context">Use a saved cover letter or resume for context (optional)</label>
+
+				<div className='ui-field'>
+					<label className='ui-label' htmlFor='outreach-context'>
+						Saved cover letter or resume context (optional)
+					</label>
 					<select
-						id="outreach-context"
-						className="form-control"
+						id='outreach-context'
+						className='ui-select'
 						value={context}
 						onChange={(e) => setContext(e.target.value)}>
-						<option value="">None</option>
+						<option value=''>None</option>
 						{options.map((o) => (
 							<option key={o.value} value={o.value}>
 								{o.label}
@@ -159,54 +168,74 @@ function OutreachDraft({ contact, company, domain, token, onClose }) {
 						))}
 					</select>
 				</div>
-				<div className="form-group">
-					<label htmlFor="outreach-note">Note (optional)</label>
+
+				<div className='ui-field'>
+					<label className='ui-label' htmlFor='outreach-note'>
+						Note (optional)
+					</label>
 					<textarea
-						id="outreach-note"
-						className="form-control"
+						id='outreach-note'
+						className='ui-textarea'
+						rows={3}
 						maxLength={1000}
 						placeholder="Anything you'd like the email to mention, such as how you found this contact or a role you're interested in"
 						value={note}
-						onChange={(e) => setNote(e.target.value)}></textarea>
+						onChange={(e) => setNote(e.target.value)}
+					/>
 				</div>
-				<button type="submit" className="btn btn-block" disabled={loading}>
+
+				<button
+					type='submit'
+					className='ui-btn ui-btn-primary ui-btn-full'
+					disabled={loading}>
 					{loading ? "Drafting..." : draft ? "Draft again" : "Generate draft"}
 				</button>
 			</form>
-			{error && <div className="error">{error}</div>}
+
+			{error && <div className='ui-alert ui-alert-danger'>{error}</div>}
+
 			{draft && (
-				<div className="outreach-draft-result">
-					<div className="form-group">
-						<label htmlFor="outreach-subject">Subject</label>
+				<div className='outreach-result'>
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='outreach-subject'>
+							Subject
+						</label>
 						<input
-							id="outreach-subject"
-							type="text"
-							className="form-control"
+							id='outreach-subject'
+							type='text'
+							className='ui-input'
 							value={draft.subject}
 							onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
 						/>
 					</div>
-					<div className="form-group">
-						<label htmlFor="outreach-body">Email</label>
+
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='outreach-body'>
+							Email
+						</label>
 						<textarea
-							id="outreach-body"
-							className="form-control outreach-body"
+							id='outreach-body'
+							className='ui-textarea'
+							rows={6}
 							value={draft.body}
-							onChange={(e) => setDraft({ ...draft, body: e.target.value })}></textarea>
+							onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+						/>
 					</div>
-					<div className="outreach-draft-actions">
-						<button type="button" className="btn" onClick={copy}>
-							Copy
+
+					<div className='workspace-actions'>
+						<button type='button' className='ui-btn ui-btn-primary ui-btn-sm' onClick={copy}>
+							Copy Draft
 						</button>
 						<a
-							className="btn btn-reverse"
+							className='ui-btn ui-btn-secondary ui-btn-sm'
 							href={buildMailto(contact.value, draft.subject, draft.body)}>
 							Open in email app
 						</a>
 					</div>
-					<p className="outreach-note">
-						AI Application Assistant never sends email for you. Review and edit the draft,
-						then send it yourself from your own email app.
+
+					<p className='ui-field-hint'>
+						AI Application Assistant never sends email for you. Review and edit
+						the draft, then send it yourself from your own email app.
 					</p>
 				</div>
 			)}

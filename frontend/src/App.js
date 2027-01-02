@@ -101,7 +101,20 @@ function App() {
 								/>
 							</Route>
 
-							{/* Remaining pages keep centered container until 2C/2D */}
+							<Route path='/networking-pro' element={<PrivateRoute />}>
+								<Route path='/networking-pro' element={<NetworkingPro />} />
+							</Route>
+							<Route path='/new-headshot' element={<PrivateRoute />}>
+								<Route path='/new-headshot' element={<NewHeadshot />} />
+							</Route>
+							<Route path='/headshots' element={<PrivateRoute />}>
+								<Route path='/headshots' element={<Headshots />} />
+							</Route>
+							<Route path='/headshot/:id' element={<PrivateRoute />}>
+								<Route path='/headshot/:id' element={<Headshot />} />
+							</Route>
+
+							{/* Remaining pages keep centered container until 2D */}
 							<Route element={<LegacyLayout />}>
 								<Route path='/edit/:id' element={<UpdatePost />} />
 								<Route path='/post/:id' element={<Post />} />
@@ -112,21 +125,11 @@ function App() {
 								<Route path='/terms' element={<Terms />} />
 								<Route path='/privacy' element={<Privacy />} />
 								<Route path='/cookies' element={<Cookies />} />
-								<Route path='/networking-pro' element={<PrivateRoute />}>
-									<Route path='/networking-pro' element={<NetworkingPro />} />
-								</Route>
+
 								<Route path='/profile' element={<PrivateRoute />}>
 									<Route path='/profile' element={<UserProfile />} />
 								</Route>
-								<Route path='/new-headshot' element={<PrivateRoute />}>
-									<Route path='/new-headshot' element={<NewHeadshot />} />
-								</Route>
-								<Route path='/headshots' element={<PrivateRoute />}>
-									<Route path='/headshots' element={<Headshots />} />
-								</Route>
-								<Route path='/headshot/:id' element={<PrivateRoute />}>
-									<Route path='/headshot/:id' element={<Headshot />} />
-								</Route>
+
 							</Route>
 						</Routes>
 					</main>

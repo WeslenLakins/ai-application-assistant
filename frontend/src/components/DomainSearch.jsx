@@ -97,133 +97,195 @@ function DomainSearch() {
 	}, [searchQuery, emails]);
 
 	return (
-		<div className='domain-search'>
-			<h1>Domain Search</h1>
-			<input
-				className='domain-search-input'
-				type='text'
-				value={domain}
-				onChange={(e) => setDomain(e.target.value)}
-				placeholder='Enter a domain name (e.g., stripe.com, google.com, aa.com, etc.)'
-			/>
-			<div className='department-filters'>
-				{departments.map((department) => (
-					<label key={department}>
-						<input
-							type='checkbox'
-							checked={selectedDepartments.includes(department)}
-							onChange={() => toggleDepartment(department)}
-						/>
-						{department.charAt(0).toUpperCase() + department.slice(1)}
+		<div className='ui-card'>
+			<h2 className='ui-card-title'>Company Contact Search</h2>
+			<p className='ui-card-desc'>
+				Enter a company domain and optionally filter by department.
+			</p>
+
+			<div className='ui-form'>
+				<div className='ui-field'>
+					<label className='ui-label' htmlFor='domain-input'>
+						Company Domain
 					</label>
-				))}
-			</div>
-			<button
-				className='btn btn reverse btn-block'
-				onClick={handleSearch}
-				disabled={loading}>
-				{loading ? "Searching..." : "Search"}
-			</button>
-			{error && <div className='error'>{error}</div>}
-			<div className='search-results'>
-				<h1>Search Results:</h1>
-				<input
-					className='email-search-input'
-					type='text'
-					value={searchQuery}
-					onChange={(e) => setSearchQuery(e.target.value)}
-					placeholder='Search results by name, positions, or any relevant detail...'
-				/>
-				{filteredEmails.length > 0 ? (
-					<div className='email-details-container'>
-						{filteredEmails.map((email, index) => (
-							<div key={index} className='email-details-card'>
-								<h3>#{index + 1}</h3>
-								<p>Confidence: {email.confidence}%</p>
-								<p>
-									Email: {email.value} ({email.type})
-								</p>
-								<p>
-									Name: {email.first_name} {email.last_name}
-								</p>
-								{email.position && <p>Position: {email.position}</p>}
-								{email.seniority && <p>Seniority: {email.seniority}</p>}
-								{email.department && <p>Department: {email.department}</p>}
-								{email.linkedin && (
-									<p>
-										LinkedIn:{" "}
-										<a
-											href={email.linkedin}
-											target='_blank'
-											rel='noopener noreferrer'>
-											{email.linkedin}
-										</a>
-									</p>
-								)}
-								{email.twitter && (
-									<p>
-										Twitter:{" "}
-										<a
-											href={`https://twitter.com/${email.twitter}`}
-											target='_blank'
-											rel='noopener noreferrer'>
-											{email.twitter}
-										</a>
-									</p>
-								)}
-								{email.phone_number && (
-									<p>Phone Number: {email.phone_number}</p>
-								)}
-								{draftIndex === email ? (
-									<OutreachDraft
-										contact={email}
-										company={companyInfo.organization || ""}
-										domain={companyInfo.domain || domain}
-										token={user?.token}
-										onClose={() => setDraftIndex(null)}
+					<input
+						id='domain-input'
+						className='ui-input'
+						type='text'
+						value={domain}
+						onChange={(e) => setDomain(e.target.value)}
+						placeholder='e.g. example.com'
+					/>
+				</div>
+
+				<div className='ui-field'>
+					<span className='ui-label'>Departments (optional)</span>
+					<div className='skill-chip-grid'>
+						{departments.map((department) => {
+							const checked = selectedDepartments.includes(department);
+							return (
+								<label
+									key={department}
+									className={`skill-chip ${checked ? "is-checked" : ""}`}>
+									<input
+										type='checkbox'
+										value={department}
+										checked={checked}
+										onChange={() => toggleDepartment(department)}
 									/>
-								) : (
-									<button
-										type="button"
-										className="btn btn-sm outreach-open"
-										onClick={() => setDraftIndex(email)}>
-										Draft outreach email
-									</button>
-								)}
-							</div>
-						))}
+									<span>
+										{department.charAt(0).toUpperCase() + department.slice(1)}
+									</span>
+								</label>
+							);
+						})}
 					</div>
-				) : (
-					<p>No emails found matching your search.</p>
-				)}
-				<div className='company-info-container'>
+				</div>
+
+				<div>
+					<button
+						type='button'
+						className='ui-btn ui-btn-primary ui-btn-lg'
+						onClick={handleSearch}
+						disabled={loading}>
+						{loading ? "Searching..." : "Search Contacts"}
+					</button>
+				</div>
+
+				{error && <div className='ui-alert ui-alert-danger'>{error}</div>}
+			</div>
+
+			{(emails.length > 0 || Object.keys(companyInfo).length > 0) && (
+				<div style={{ marginTop: "var(--space-8)", paddingTop: "var(--space-6)", borderTop: "1px solid var(--color-border)" }}>
+					<h3 className='ui-card-title'>Search Results ({filteredEmails.length})</h3>
+					<div className='ui-field' style={{ marginTop: "var(--space-3)" }}>
+						<input
+							className='ui-input'
+							type='text'
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							placeholder='Filter results by name, title, or department...'
+						/>
+					</div>
+
+					{filteredEmails.length > 0 ? (
+						<div className='contact-grid'>
+							{filteredEmails.map((email, index) => (
+								<div key={index} className='contact-card'>
+									<div className='contact-card-head'>
+										<div>
+											<h4 className='contact-card-name'>
+												{email.first_name || email.last_name
+													? `${email.first_name || ""} ${email.last_name || ""}`.trim()
+													: `Contact #${index + 1}`}
+											</h4>
+											{email.position && (
+												<p className='contact-card-role'>{email.position}</p>
+											)}
+										</div>
+										<span className='pricing-pill'>
+											{email.confidence}% match
+										</span>
+									</div>
+
+									<div className='contact-meta'>
+										<div>
+											<strong>Email:</strong> {email.value} ({email.type})
+										</div>
+										{email.department && (
+											<div>
+												<strong>Department:</strong> {email.department}
+												{email.seniority ? ` · ${email.seniority}` : ""}
+											</div>
+										)}
+										{email.phone_number && (
+											<div>
+												<strong>Phone:</strong> {email.phone_number}
+											</div>
+										)}
+										{email.linkedin && (
+											<div>
+												<a
+													href={email.linkedin}
+													target='_blank'
+													rel='noopener noreferrer'>
+													LinkedIn Profile
+												</a>
+											</div>
+										)}
+										{email.twitter && (
+											<div>
+												<a
+													href={`https://twitter.com/${email.twitter}`}
+													target='_blank'
+													rel='noopener noreferrer'>
+													@{email.twitter}
+												</a>
+											</div>
+										)}
+									</div>
+
+									{draftIndex === email ? (
+										<OutreachDraft
+											contact={email}
+											company={companyInfo.organization || ""}
+											domain={companyInfo.domain || domain}
+											token={user?.token}
+											onClose={() => setDraftIndex(null)}
+										/>
+									) : (
+										<div style={{ marginTop: "auto" }}>
+											<button
+												type='button'
+												className='ui-btn ui-btn-secondary ui-btn-sm ui-btn-full'
+												onClick={() => setDraftIndex(email)}>
+												Draft outreach email
+											</button>
+										</div>
+									)}
+								</div>
+							))}
+						</div>
+					) : (
+						<p className='ui-card-desc' style={{ marginTop: "var(--space-4)" }}>
+							No contacts match your filter.
+						</p>
+					)}
+
 					{Object.keys(companyInfo).length > 0 && (
-						<div className='company-info-card'>
-							<h2>Company Info:</h2>
-							<div className='company-details-card'>
-								<p>Company: {companyInfo.organization || "N/A"}</p>
-								<p>Headcount: {companyInfo.headcount || "N/A"}</p>
-								<p>Country: {companyInfo.country || "N/A"}</p>
-								<p>State: {companyInfo.state || "N/A"}</p>
-								<p>City: {companyInfo.city || "N/A"}</p>
-								<p>Postal Code: {companyInfo.postal_code || "N/A"}</p>
-								<p>Street: {companyInfo.street || "N/A"}</p>
-								<p>Email Pattern: {companyInfo.pattern || "N/A"}</p>
-								<p>Industry: {companyInfo.industry || "N/A"}</p>
-								<p>Description: {companyInfo.description || "N/A"}</p>
+						<div style={{ marginTop: "var(--space-8)", paddingTop: "var(--space-6)", borderTop: "1px solid var(--color-border)" }}>
+							<h3 className='ui-card-title'>Company Overview</h3>
+							<div className='doc-meta-grid' style={{ marginTop: "var(--space-4)" }}>
+								<div className='doc-meta-item'>
+									<div className='doc-meta-label'>Company</div>
+									<div className='doc-meta-value'>{companyInfo.organization || "N/A"}</div>
+								</div>
+								<div className='doc-meta-item'>
+									<div className='doc-meta-label'>Industry</div>
+									<div className='doc-meta-value'>{companyInfo.industry || "N/A"}</div>
+								</div>
+								<div className='doc-meta-item'>
+									<div className='doc-meta-label'>Headcount</div>
+									<div className='doc-meta-value'>{companyInfo.headcount || "N/A"}</div>
+								</div>
+								<div className='doc-meta-item'>
+									<div className='doc-meta-label'>Location</div>
+									<div className='doc-meta-value'>
+										{[companyInfo.city, companyInfo.state, companyInfo.country].filter(Boolean).join(", ") || "N/A"}
+									</div>
+								</div>
+								<div className='doc-meta-item'>
+									<div className='doc-meta-label'>Email Pattern</div>
+									<div className='doc-meta-value'>{companyInfo.pattern || "N/A"}</div>
+								</div>
 							</div>
-							<h2>Socials:</h2>
-							<div className='social-links-card'>
-								<p>LinkedIn: {companyInfo.linkedin || "N/A"}</p>
-								<p>Twitter: {companyInfo.twitter || "N/A"}</p>
-								<p>Facebook: {companyInfo.facebook || "N/A"}</p>
-								<p>Instagram: {companyInfo.instagram || "N/A"}</p>
-								<p>Youtube: {companyInfo.youtube || "N/A"}</p>
-							</div>
+							{companyInfo.description && (
+								<p className='ui-card-desc'>{companyInfo.description}</p>
+							)}
 						</div>
 					)}
 				</div>
-			</div>
+			)}
 		</div>
 	);
 }
