@@ -2,17 +2,16 @@ import { useEffect } from "react";
 import { toast } from "react-toastify";
 import { useSelector, useDispatch } from "react-redux";
 import { useParams } from "react-router-dom";
-import { CopyToClipboard } from "react-copy-to-clipboard";
-import { jsPDF } from "jspdf";
-import { FaCopy, FaDownload } from "react-icons/fa";
 import { getJob } from "../features/jobs/jobSlice";
 import BackButton from "../components/BackButton";
 import Spinner from "../components/Spinner";
+import DocumentViewer from "../components/DocumentViewer";
 
 function Job() {
 	const { job, isLoading, isError, message } = useSelector(
 		(state) => state.jobs
 	);
+	const { user } = useSelector((state) => state.auth);
 
 	const dispatch = useDispatch();
 	const { jobId } = useParams();
@@ -43,47 +42,21 @@ function Job() {
 		);
 	}
 
-	const downloadCoverLetter = () => {
-		const doc = new jsPDF();
-		const text = doc.splitTextToSize(job.coverLetter || "", 180);
-		doc.text(text, 10, 10);
-		doc.save("AIApplicationAssistant-CoverLetter.pdf");
-	};
-
 	return (
 		<div className='workspace-page'>
 			<div className='site-container workspace-narrow'>
 				<BackButton url='/jobs' label='Back to Cover Letters' />
 
-				<header className='workspace-header workspace-header-row'>
-					<div>
-						<h1 className='workspace-title'>
-							{job.jobTitle || "Cover Letter"}
-						</h1>
-						<p className='workspace-subtitle'>
-							Created{" "}
-							{job.createdAt
-								? new Date(job.createdAt).toLocaleString("en-US")
-								: ""}
-						</p>
-					</div>
-					<div className='workspace-actions'>
-						<CopyToClipboard
-							text={job.coverLetter || ""}
-							onCopy={() => toast.success("Cover letter copied to clipboard!")}>
-							<button type='button' className='ui-btn ui-btn-secondary'>
-								<FaCopy aria-hidden='true' />
-								<span>Copy Text</span>
-							</button>
-						</CopyToClipboard>
-						<button
-							type='button'
-							className='ui-btn ui-btn-primary'
-							onClick={downloadCoverLetter}>
-							<FaDownload aria-hidden='true' />
-							<span>Download PDF</span>
-						</button>
-					</div>
+				<header className='workspace-header'>
+					<h1 className='workspace-title'>
+						{job.jobTitle || "Cover Letter"}
+					</h1>
+					<p className='workspace-subtitle'>
+						Created{" "}
+						{job.createdAt
+							? new Date(job.createdAt).toLocaleString("en-US")
+							: ""}
+					</p>
 				</header>
 
 				<div className='doc-meta-grid'>
@@ -101,13 +74,15 @@ function Job() {
 					</div>
 				</div>
 
-				<article className='doc-paper'>
-					{job.coverLetter &&
-						job.coverLetter
-							.split("\n")
-							.filter((line) => line.trim() !== "")
-							.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-				</article>
+				<DocumentViewer
+					text={job.coverLetter || ""}
+					label='cover letter'
+					baseName={["Cover Letter", job.jobTitle, job.company]}
+					saveUrl={"/api/jobs/" + jobId}
+					saveField='coverLetter'
+					token={user?.token}
+					pdfFont='times'
+				/>
 			</div>
 		</div>
 	);

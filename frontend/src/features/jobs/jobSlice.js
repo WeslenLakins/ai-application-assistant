@@ -62,9 +62,10 @@ export const jobSlice = createSlice({
       .addCase(createJob.pending, (state) => {
         state.isLoading = true
       })
-      .addCase(createJob.fulfilled, (state) => {
+      .addCase(createJob.fulfilled, (state, action) => {
         state.isLoading = false
         state.isSuccess = true
+        state.job = action.payload
       })
       .addCase(createJob.rejected, (state, action) => {
         state.isLoading = false

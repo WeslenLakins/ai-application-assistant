@@ -22,6 +22,44 @@ import BackButton from "../components/BackButton";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
 import { getRequestedCount, isPartialHeadshots, partialHeadshotMessage } from "../utils/headshotStatus";
 import { availableImages, imageList, isReplicateUrl, temporaryImagesExpired } from "../utils/headshotImages";
+import { FaDownload } from "react-icons/fa";
+
+// Download an image file. Cross-origin links ignore the download attribute,
+// so fetch the image and save it as a file; if that fails, open it in a new tab.
+async function downloadImage(url, filename, token) {
+	const saveBlob = (blob) => {
+		const objectUrl = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = objectUrl;
+		link.download = filename;
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+		setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+	};
+	try {
+		const response = await fetch(url, { mode: "cors" });
+		if (!response.ok) throw new Error("fetch failed");
+		saveBlob(await response.blob());
+		return;
+	} catch (error) {
+		// Fall through to the proxy for temporary Replicate images.
+	}
+	if (isReplicateUrl(url) && token) {
+		try {
+			const response = await fetch("/api/leap-ai/image?url=" + encodeURIComponent(url), {
+				headers: { Authorization: "Bearer " + token },
+			});
+			if (response.ok) {
+				saveBlob(await response.blob());
+				return;
+			}
+		} catch (error) {
+			// Fall through to opening the image.
+		}
+	}
+	window.open(url, "_blank", "noopener,noreferrer");
+}
 
 const POLL_INTERVAL_MS = 5000;
 const MAX_POLLS = 36; // about 3 minutes
@@ -89,16 +127,39 @@ async function findSavedRun(uid, runId) {
 	return snapshot.docs.find((doc) => doc.data().workflowRunId === runId) || null;
 }
 
-function HeadshotImage({ url, alt, download }) {
+function HeadshotImage({ url, alt, download, token, showDownload }) {
+	const [downloading, setDownloading] = useState(false);
 	const [failed, setFailed] = useState(false);
 	useEffect(() => setFailed(false), [url]);
 	if (failed) {
 		return <p className="headshot-image-unavailable">This image is no longer available.</p>;
 	}
+	const handleDownload = async () => {
+		setDownloading(true);
+		try {
+			await downloadImage(url, download || "headshot.jpg", token);
+		} finally {
+			setDownloading(false);
+		}
+	};
 	return (
-		<a href={url} download={download} target="_blank" rel="noopener noreferrer">
-			<img src={url} alt={alt} onError={() => setFailed(true)} />
-		</a>
+		<>
+			<a href={url} download={download} target="_blank" rel="noopener noreferrer">
+				<img src={url} alt={alt} onError={() => setFailed(true)} />
+			</a>
+			{showDownload && (
+				<div className="headshot-photo-footer">
+					<button
+						type="button"
+						className="ui-btn ui-btn-secondary ui-btn-sm"
+						onClick={handleDownload}
+						disabled={downloading}>
+						<FaDownload aria-hidden="true" />
+						<span>{downloading ? "Downloading..." : "Download"}</span>
+					</button>
+				</div>
+			)}
+		</>
 	);
 }
 
@@ -401,6 +462,8 @@ function Headshot() {
 										url={url}
 										download={"generated_headshot_" + (index + 1) + ".jpg"}
 										alt={"Generated headshot " + (index + 1)}
+										token={user?.token}
+										showDownload
 									/>
 								</div>
 							))

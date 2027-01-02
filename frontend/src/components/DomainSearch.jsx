@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useSelector } from "react-redux";
 import OutreachDraft from "./OutreachDraft";
+import { copyText } from "../utils/documentText";
+import { toast } from "react-toastify";
 
 function DomainSearch() {
 	const [domain, setDomain] = useState("");
@@ -13,6 +15,9 @@ function DomainSearch() {
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(null);
 	const [draftIndex, setDraftIndex] = useState(null);
+	const [sortBy, setSortBy] = useState("confidence");
+	const [seniorityFilter, setSeniorityFilter] = useState("");
+	const [copiedEmail, setCopiedEmail] = useState(null);
 
 	const { user } = useSelector((state) => state.auth);
 
@@ -47,6 +52,8 @@ function DomainSearch() {
 		setEmails([]);
 		setCompanyInfo({});
 		setDraftIndex(null);
+		setSearchQuery("");
+		setSeniorityFilter("");
 
 		if (!domain) {
 			setError("Please enter a domain name.");
@@ -86,15 +93,59 @@ function DomainSearch() {
 		}
 	};
 
+	const seniorityOptions = Array.from(
+		new Set(emails.map((email) => email.seniority).filter(Boolean))
+	);
+
 	useEffect(() => {
-		const q = searchQuery.toLowerCase();
-		const results = emails.filter((email) =>
-			[email.value, email.first_name, email.last_name, email.position]
-				.filter(Boolean)
-				.some((field) => String(field).toLowerCase().includes(q))
-		);
-		setFilteredEmails(results);
-	}, [searchQuery, emails]);
+		const q = searchQuery.trim().toLowerCase();
+		const results = emails.filter((email) => {
+			const matchesText =
+				!q ||
+				[email.value, email.first_name, email.last_name, email.position, email.department]
+					.filter(Boolean)
+					.some((field) => String(field).toLowerCase().includes(q));
+			const matchesSeniority = !seniorityFilter || email.seniority === seniorityFilter;
+			return matchesText && matchesSeniority;
+		});
+		const fullName = (email) =>
+			[email.first_name, email.last_name].filter(Boolean).join(" ").toLowerCase();
+		const sorted = [...results].sort((a, b) => {
+			if (sortBy === "name") return fullName(a).localeCompare(fullName(b));
+			if (sortBy === "department")
+				return String(a.department || "~").localeCompare(String(b.department || "~")) ||
+					(b.confidence || 0) - (a.confidence || 0);
+			return (b.confidence || 0) - (a.confidence || 0);
+		});
+		setFilteredEmails(sorted);
+	}, [searchQuery, emails, sortBy, seniorityFilter]);
+
+	const copyEmail = async (value) => {
+		try {
+			await copyText(value);
+			setCopiedEmail(value);
+			toast.success("Email address copied");
+			setTimeout(() => setCopiedEmail((current) => (current === value ? null : current)), 2000);
+		} catch (err) {
+			toast.error("Could not copy the email address.");
+		}
+	};
+
+	const isPresent = (value) =>
+		value !== null &&
+		value !== undefined &&
+		String(value).trim() !== "" &&
+		String(value).trim().toUpperCase() !== "N/A";
+	const companyDetails = [
+		["Company", companyInfo.organization],
+		["Industry", companyInfo.industry],
+		["Headcount", companyInfo.headcount],
+		[
+			"Location",
+			[companyInfo.city, companyInfo.state, companyInfo.country].filter(isPresent).join(", "),
+		],
+		["Email Pattern", companyInfo.pattern],
+	].filter(([, value]) => isPresent(value));
 
 	return (
 		<div className='ui-card'>
@@ -158,14 +209,53 @@ function DomainSearch() {
 			{(emails.length > 0 || Object.keys(companyInfo).length > 0) && (
 				<div style={{ marginTop: "var(--space-8)", paddingTop: "var(--space-6)", borderTop: "1px solid var(--color-border)" }}>
 					<h3 className='ui-card-title'>Search Results ({filteredEmails.length})</h3>
-					<div className='ui-field' style={{ marginTop: "var(--space-3)" }}>
-						<input
-							className='ui-input'
-							type='text'
-							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder='Filter results by name, title, or department...'
-						/>
+					<div className='contact-toolbar'>
+						<div className='ui-field contact-toolbar-search'>
+							<label className='visually-hidden' htmlFor='contact-filter'>
+								Filter contacts
+							</label>
+							<input
+								id='contact-filter'
+								className='ui-input'
+								type='search'
+								value={searchQuery}
+								onChange={(e) => setSearchQuery(e.target.value)}
+								placeholder='Filter by name, email, title, or department...'
+							/>
+						</div>
+						{seniorityOptions.length > 1 && (
+							<div className='ui-field'>
+								<label className='visually-hidden' htmlFor='contact-seniority'>
+									Seniority
+								</label>
+								<select
+									id='contact-seniority'
+									className='ui-select'
+									value={seniorityFilter}
+									onChange={(e) => setSeniorityFilter(e.target.value)}>
+									<option value=''>All seniority levels</option>
+									{seniorityOptions.map((level) => (
+										<option key={level} value={level}>
+											{level.charAt(0).toUpperCase() + level.slice(1)}
+										</option>
+									))}
+								</select>
+							</div>
+						)}
+						<div className='ui-field'>
+							<label className='visually-hidden' htmlFor='contact-sort'>
+								Sort contacts
+							</label>
+							<select
+								id='contact-sort'
+								className='ui-select'
+								value={sortBy}
+								onChange={(e) => setSortBy(e.target.value)}>
+								<option value='confidence'>Sort: best match</option>
+								<option value='name'>Sort: name (A–Z)</option>
+								<option value='department'>Sort: department</option>
+							</select>
+						</div>
 					</div>
 
 					{filteredEmails.length > 0 ? (
@@ -189,8 +279,19 @@ function DomainSearch() {
 									</div>
 
 									<div className='contact-meta'>
-										<div>
-											<strong>Email:</strong> {email.value} ({email.type})
+										<div className='contact-email-row'>
+											<span>
+												<strong>Email:</strong> {email.value}
+											</span>
+											{email.value && (
+												<button
+													type='button'
+													className='ui-btn ui-btn-ghost ui-btn-sm'
+													onClick={() => copyEmail(email.value)}
+													aria-label={"Copy email address " + email.value}>
+													{copiedEmail === email.value ? "Copied" : "Copy"}
+												</button>
+											)}
 										</div>
 										{email.department && (
 											<div>
@@ -252,32 +353,16 @@ function DomainSearch() {
 						</p>
 					)}
 
-					{Object.keys(companyInfo).length > 0 && (
+					{(companyDetails.length > 0 || companyInfo.description) && (
 						<div style={{ marginTop: "var(--space-8)", paddingTop: "var(--space-6)", borderTop: "1px solid var(--color-border)" }}>
 							<h3 className='ui-card-title'>Company Overview</h3>
 							<div className='doc-meta-grid' style={{ marginTop: "var(--space-4)" }}>
-								<div className='doc-meta-item'>
-									<div className='doc-meta-label'>Company</div>
-									<div className='doc-meta-value'>{companyInfo.organization || "N/A"}</div>
-								</div>
-								<div className='doc-meta-item'>
-									<div className='doc-meta-label'>Industry</div>
-									<div className='doc-meta-value'>{companyInfo.industry || "N/A"}</div>
-								</div>
-								<div className='doc-meta-item'>
-									<div className='doc-meta-label'>Headcount</div>
-									<div className='doc-meta-value'>{companyInfo.headcount || "N/A"}</div>
-								</div>
-								<div className='doc-meta-item'>
-									<div className='doc-meta-label'>Location</div>
-									<div className='doc-meta-value'>
-										{[companyInfo.city, companyInfo.state, companyInfo.country].filter(Boolean).join(", ") || "N/A"}
+								{companyDetails.map(([label, value]) => (
+									<div key={label} className='doc-meta-item'>
+										<div className='doc-meta-label'>{label}</div>
+										<div className='doc-meta-value'>{value}</div>
 									</div>
-								</div>
-								<div className='doc-meta-item'>
-									<div className='doc-meta-label'>Email Pattern</div>
-									<div className='doc-meta-value'>{companyInfo.pattern || "N/A"}</div>
-								</div>
+								))}
 							</div>
 							{companyInfo.description && (
 								<p className='ui-card-desc'>{companyInfo.description}</p>

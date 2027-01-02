@@ -18,6 +18,24 @@ import { v4 as uuidv4 } from "uuid";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
 import useHeadshotAccess from "../hooks/useHeadshotAccess";
 import { isPartialHeadshots, partialHeadshotMessage } from "../utils/headshotStatus";
+import { FaCheckCircle, FaLightbulb } from "react-icons/fa";
+
+const MIN_PHOTOS = 4;
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+const STYLE_DESCRIPTIONS = {
+	"Professional Headshot": "A polished, business-ready portrait with a softly blurred office background.",
+	"Office Background": "A natural workplace setting, good for LinkedIn and company profiles.",
+	"Studio Gray Background": "A clean, neutral gray studio backdrop that keeps the focus on you.",
+	"White Background": "A bright, simple white backdrop, common on resumes and ID-style profiles.",
+	"Dark Background": "A dramatic dark backdrop for a confident, executive look.",
+};
+
+const PROGRESS_STEPS = [
+	{ key: "uploading", label: "Uploading your photos" },
+	{ key: "generating", label: "Creating your headshots" },
+	{ key: "saving", label: "Saving your headshots" },
+];
 
 function NewHeadshot() {
 	const [loading, setLoading] = useState(false);
@@ -32,6 +50,24 @@ function NewHeadshot() {
 	const { user } = useSelector((state) => state.auth);
 	const { checking, allowed, accessError, setAllowed } = useHeadshotAccess(user);
 	const [upgradeMessage, setUpgradeMessage] = useState(null);
+	const [stage, setStage] = useState(null);
+	const [elapsed, setElapsed] = useState(0);
+	const [previews, setPreviews] = useState([]);
+	const [photoError, setPhotoError] = useState(null);
+
+	useEffect(() => {
+		if (!loading) return undefined;
+		const started = Date.now();
+		setElapsed(0);
+		const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+		return () => clearInterval(timer);
+	}, [loading]);
+
+	useEffect(() => {
+		const urls = imageUrls.map((file) => URL.createObjectURL(file));
+		setPreviews(urls);
+		return () => urls.forEach((url) => URL.revokeObjectURL(url));
+	}, [imageUrls]);
 
 	const auth = getAuth();
 	const navigate = useNavigate();
@@ -44,7 +80,7 @@ function NewHeadshot() {
 			if (user && isMounted.current) {
 				setFormData((prevState) => ({ ...prevState, userRef: user.uid }));
 			} else {
-				navigate("/signin");
+				navigate("/login");
 			}
 		});
 
@@ -84,17 +120,27 @@ function NewHeadshot() {
 	const onSubmit = async (e) => {
 		e.preventDefault();
 		setLoading(true);
+		setStage("uploading");
 
 		if (!imageStyle || !subjectType) {
 			toast.error("Please fill in all fields");
 			setLoading(false);
+			setStage(null);
+			return;
+		}
+
+		if (imageUrls.length < MIN_PHOTOS) {
+			toast.error("Please upload at least " + MIN_PHOTOS + " photos.");
+			setLoading(false);
+			setStage(null);
 			return;
 		}
 
 		try {
 			const imageUrlsArray = await Promise.all(
-				imageUrls.map((image) => storeImage(image))
+				imageUrls.slice(0, MIN_PHOTOS).map((image) => storeImage(image))
 			);
+			setStage("generating");
 
 			// Prepare the request body
 			const body = {
@@ -136,6 +182,7 @@ function NewHeadshot() {
 			// After receiving the data, create a new document in Firestore
 			// Replicate removes generated images about an hour after creation, so
 			// copy finished images into Firebase Storage and keep those links.
+			setStage("saving");
 			const outputUrls = await storeGeneratedImages(
 				data.output && Array.isArray(data.output.face_generations)
 					? data.output.face_generations
@@ -179,6 +226,7 @@ function NewHeadshot() {
 			);
 		} finally {
 			setLoading(false);
+			setStage(null);
 		}
 	};
 
@@ -211,16 +259,30 @@ function NewHeadshot() {
 
 	const onMutate = (e) => {
 		if (e.target.files) {
+			const files = Array.from(e.target.files);
+			const invalidType = files.find((file) => file.type ? !/^image\/(jpeg|png)$/.test(file.type) : !/\.(jpe?g|png)$/i.test(file.name));
+			const tooLarge = files.find((file) => file.size > MAX_PHOTO_BYTES);
+			if (invalidType) {
+				setPhotoError("Please upload JPG or PNG photos only.");
+			} else if (tooLarge) {
+				setPhotoError("Each photo must be 10 MB or smaller.");
+			} else if (files.length > 0 && files.length < MIN_PHOTOS) {
+				setPhotoError("You selected " + files.length + (files.length === 1 ? " photo" : " photos") + ". Please select at least " + MIN_PHOTOS + ".");
+			} else {
+				setPhotoError(null);
+			}
 			setFormData((prevState) => ({
 				...prevState,
-				imageUrls: Array.from(e.target.files),
+				imageUrls: files,
 			}));
 		}
 	};
 
-	if (loading || checking) {
+	if (checking) {
 		return <Spinner />;
 	}
+
+	const stageIndex = PROGRESS_STEPS.findIndex((step) => step.key === stage);
 
 	return (
 		<div className='workspace-page'>
@@ -238,6 +300,31 @@ function NewHeadshot() {
 
 				{!allowed ? (
 					<HeadshotUpgrade message={upgradeMessage || accessError} />
+				) : loading ? (
+					<div className='ui-card headshot-progress' role='status' aria-live='polite'>
+						<h2 className='ui-card-title'>Creating your headshots</h2>
+						<ol className='progress-steps'>
+							{PROGRESS_STEPS.map((step, index) => (
+								<li
+									key={step.key}
+									className={
+										index < stageIndex ? "is-done" : index === stageIndex ? "is-active" : ""
+									}>
+									<span className='progress-step-icon' aria-hidden='true'>
+										{index < stageIndex ? <FaCheckCircle /> : index + 1}
+									</span>
+									<span>{step.label}</span>
+								</li>
+							))}
+						</ol>
+						<p className='ui-card-desc'>
+							This usually takes about a minute. Please keep this page open
+							until it finishes.
+						</p>
+						<p className='headshot-progress-time'>
+							Elapsed time: {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+						</p>
+					</div>
 				) : (
 					<div className='ui-card'>
 						<form className='ui-form' onSubmit={onSubmit}>
@@ -286,7 +373,23 @@ function NewHeadshot() {
 										<option value='White Background'>White Background</option>
 										<option value='Dark Background'>Dark Background</option>
 									</select>
+									{STYLE_DESCRIPTIONS[imageStyle] && (
+										<p className='ui-field-hint'>{STYLE_DESCRIPTIONS[imageStyle]}</p>
+									)}
 								</div>
+							</div>
+
+							<div className='photo-guidance'>
+								<h2 className='photo-guidance-title'>
+									<FaLightbulb aria-hidden='true' /> Tips for great results
+								</h2>
+								<ul>
+									<li>Use recent, front-facing photos where your face is clearly visible.</li>
+									<li>Choose even, natural lighting and avoid harsh shadows or heavy filters.</li>
+									<li>Skip sunglasses, hats, and photos with other people in them.</li>
+									<li>Include a little variety in angle, expression, and outfit.</li>
+									<li>Show your head and shoulders, similar to a LinkedIn profile photo.</li>
+								</ul>
 							</div>
 
 							<div className='ui-field'>
@@ -306,14 +409,29 @@ function NewHeadshot() {
 									/>
 								</div>
 								<p className='ui-field-hint'>
-									Use front-facing, well-lit photos with minimal obstructions
-									for best results.
+									{imageUrls.length > 0
+										? imageUrls.length + (imageUrls.length === 1 ? " photo" : " photos") + " selected" +
+										  (imageUrls.length > MIN_PHOTOS ? ". The first " + MIN_PHOTOS + " will be used." : ".")
+										: "Use front-facing, well-lit photos with minimal obstructions for best results."}
 								</p>
+								{photoError && (
+									<p role='alert' className='field-error'>
+										{photoError}
+									</p>
+								)}
+								{previews.length > 0 && (
+									<div className='photo-preview-grid'>
+										{previews.map((url, index) => (
+											<img key={url} src={url} alt={"Selected photo " + (index + 1)} />
+										))}
+									</div>
+								)}
 							</div>
 
 							<button
 								className='ui-btn ui-btn-primary ui-btn-lg ui-btn-full'
-								type='submit'>
+								type='submit'
+								disabled={Boolean(photoError) || imageUrls.length < MIN_PHOTOS}>
 								Create Headshots
 							</button>
 						</form>

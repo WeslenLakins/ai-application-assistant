@@ -12,7 +12,7 @@ const outreachDraftSchema = mongoose.Schema(
 		purpose: {
 			type: String,
 			required: true,
-			enum: ["networking", "referral", "followup"],
+			enum: ["networking", "referral", "followup", "hiringManager", "checkin"],
 		},
 		contactEmail: { type: String, default: "" },
 		contactName: { type: String, default: "" },

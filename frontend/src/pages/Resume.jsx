@@ -1,21 +1,22 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { useSelector, useDispatch } from "react-redux";
 import { useParams } from "react-router-dom";
-import { FaCopy, FaDownload } from "react-icons/fa";
 import { getResumeById, reset } from "../features/resumes/resumeSlice";
 import Spinner from "../components/Spinner";
 import BackButton from "../components/BackButton";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import DocumentViewer from "../components/DocumentViewer";
+import ResumeInsights from "../components/ResumeInsights";
 
 function Resume() {
 	const { id } = useParams();
 	const dispatch = useDispatch();
+	const [liveText, setLiveText] = useState("");
 
 	const { isLoading, isError, isSuccess, resume, message } = useSelector(
 		(state) => state.resume
 	);
+	const { user } = useSelector((state) => state.auth);
 
 	useEffect(() => {
 		if (id) {
@@ -41,97 +42,21 @@ function Resume() {
 		return <Spinner />;
 	}
 
-	const handleDownloadPdf = async () => {
-		const element = document.getElementById("resumeContent");
-		if (!element) return;
-		const clonedElement = element.cloneNode(true);
-		clonedElement.classList.add("pdf-content");
-		document.body.appendChild(clonedElement);
-
-		const pdf = new jsPDF({
-			orientation: "portrait",
-			unit: "pt",
-			format: "letter",
-		});
-
-		try {
-			const canvas = await html2canvas(clonedElement, {
-				scale: 1,
-				scrollX: 0,
-				scrollY: 0,
-				useCORS: true,
-			});
-			const imgData = canvas.toDataURL("image/png");
-			const imgProps = pdf.getImageProperties(imgData);
-			const pdfWidth = pdf.internal.pageSize.getWidth();
-			const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-
-			pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-
-			let remainingHeight = imgProps.height - pdf.internal.pageSize.getHeight();
-			while (remainingHeight > 0) {
-				pdf.addPage();
-				pdf.addImage(
-					imgData,
-					"PNG",
-					0,
-					-pdfHeight + remainingHeight,
-					pdfWidth,
-					pdfHeight
-				);
-				remainingHeight -= pdf.internal.pageSize.getHeight();
-			}
-		} catch (error) {
-			console.error("Error rendering canvas to PDF:", error);
-		}
-
-		pdf.save("resume.pdf");
-		clonedElement.classList.remove("pdf-content");
-		document.body.removeChild(clonedElement);
-	};
-
-	const handleCopyToClipboard = () => {
-		const el = document.getElementById("resumeContent");
-		const text = el ? el.innerText : "";
-		navigator.clipboard
-			.writeText(text)
-			.then(() => toast.success("Resume copied to clipboard!"))
-			.catch((err) => toast.error("Failed to copy resume: " + err));
-	};
-
 	return (
 		<div className='workspace-page'>
 			<div className='site-container workspace-narrow'>
 				<BackButton url='/resumes' label='Back to Resumes' />
 
-				<header className='workspace-header workspace-header-row'>
-					<div>
-						<h1 className='workspace-title'>
-							{resume.jobTitle || "Revised Resume"}
-						</h1>
-						<p className='workspace-subtitle'>
-							Created{" "}
-							{resume.createdAt
-								? new Date(resume.createdAt).toLocaleString("en-US")
-								: ""}
-						</p>
-					</div>
-					<div className='workspace-actions'>
-						<button
-							type='button'
-							className='ui-btn ui-btn-secondary'
-							onClick={handleCopyToClipboard}>
-							<FaCopy aria-hidden='true' />
-							<span>Copy Text</span>
-						</button>
-						<button
-							type='button'
-							className='ui-btn ui-btn-primary'
-							onClick={handleDownloadPdf}>
-							<FaDownload aria-hidden='true' />
-							<span>Download PDF</span>
-						</button>
-					</div>
+				<header className='workspace-header'>
+					<h1 className='workspace-title'>
+						{resume.jobTitle || "Revised Resume"}
+					</h1>
+					<p className='workspace-subtitle'>
+						Created{" "}
+						{resume.createdAt
+							? new Date(resume.createdAt).toLocaleString("en-US")
+							: ""}
+					</p>
 				</header>
 
 				<div className='doc-meta-grid'>
@@ -149,13 +74,21 @@ function Resume() {
 					</div>
 				</div>
 
-				<article id='resumeContent' className='doc-paper'>
-					{resume.newResume &&
-						resume.newResume
-							.split("\n")
-							.filter((line) => line.trim() !== "")
-							.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-				</article>
+				<DocumentViewer
+					text={resume.newResume || ""}
+					label='resume'
+					baseName={["Resume", resume.jobTitle, resume.company]}
+					saveUrl={"/api/resumes/" + id}
+					saveField='newResume'
+					token={user?.token}
+					pdfFont='helvetica'
+					onTextChange={setLiveText}
+				/>
+
+				<ResumeInsights
+					jobDescription={resume.jobDescription || ""}
+					resumeText={liveText || resume.newResume || ""}
+				/>
 			</div>
 		</div>
 	);

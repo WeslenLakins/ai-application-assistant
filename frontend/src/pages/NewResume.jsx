@@ -9,9 +9,8 @@ import BackButton from "../components/BackButton";
 
 const NewResume = () => {
 	const user = useSelector((state) => state.auth);
-	const { isLoading, isError, isSuccess, message } = useSelector(
-		(state) => state.resume
-	);
+	const { isLoading, isError, isSuccess, message, resume: createdResume } =
+		useSelector((state) => state.resume);
 
 	const navigate = useNavigate();
 	const dispatch = useDispatch();
@@ -29,11 +28,12 @@ const NewResume = () => {
 		}
 
 		if (isSuccess) {
+			const createdId = createdResume && createdResume._id;
 			dispatch(reset());
 			toast.success("Resume created successfully!");
-			navigate("/resumes");
+			navigate(createdId ? "/resume/" + createdId : "/resumes");
 		}
-	}, [isError, isSuccess, message, dispatch, navigate]);
+	}, [isError, isSuccess, message, dispatch, navigate, createdResume]);
 
 	const onSubmit = (e) => {
 		e.preventDefault();

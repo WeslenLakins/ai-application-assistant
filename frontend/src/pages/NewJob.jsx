@@ -8,7 +8,7 @@ import Spinner from "../components/Spinner";
 import BackButton from "../components/BackButton";
 
 function NewJob() {
-	const { isLoading, isError, isSuccess, message } = useSelector(
+	const { isLoading, isError, isSuccess, message, job } = useSelector(
 		(state) => state.jobs
 	);
 
@@ -17,6 +17,7 @@ function NewJob() {
 	const [location, setLocation] = useState("");
 	const [jobDescription, setJobDescription] = useState("");
 	const [resume, setResume] = useState("");
+	const [tone, setTone] = useState("professional");
 
 	const dispatch = useDispatch();
 	const navigate = useNavigate();
@@ -28,14 +29,15 @@ function NewJob() {
 		}
 
 		if (isSuccess) {
+			const createdId = job && job._id;
 			dispatch(reset());
-			navigate("/jobs");
+			navigate(createdId ? "/job/" + createdId : "/jobs");
 		}
-	}, [isError, isSuccess, message, dispatch, navigate]);
+	}, [isError, isSuccess, message, dispatch, navigate, job]);
 
 	const onSubmit = (e) => {
 		e.preventDefault();
-		dispatch(createJob({ jobTitle, company, location, jobDescription, resume }));
+		dispatch(createJob({ jobTitle, company, location, jobDescription, resume, tone }));
 	};
 
 	if (isLoading) {
@@ -136,6 +138,27 @@ function NewJob() {
 								onChange={(e) => setResume(e.target.value)}
 								required
 							/>
+						</div>
+
+						<div className='ui-field'>
+							<label className='ui-label' htmlFor='tone'>
+								Tone
+							</label>
+							<select
+								id='tone'
+								name='tone'
+								className='ui-select'
+								value={tone}
+								onChange={(e) => setTone(e.target.value)}>
+								<option value='professional'>Professional (default)</option>
+								<option value='enthusiastic'>Enthusiastic</option>
+								<option value='formal'>Formal</option>
+								<option value='concise'>Concise</option>
+							</select>
+							<p className='ui-field-hint'>
+								Choose how the letter should sound. You can edit the letter
+								after it is generated.
+							</p>
 						</div>
 
 						<button

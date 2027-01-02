@@ -67,9 +67,10 @@ export const scratchResumeSlice = createSlice({
 			.addCase(createScratchResume.pending, (state) => {
 				state.isLoading = true;
 			})
-			.addCase(createScratchResume.fulfilled, (state) => {
+			.addCase(createScratchResume.fulfilled, (state, action) => {
 				state.isLoading = false;
 				state.isSuccess = true;
+			  state.scratchResume = action.payload
 			})
 			.addCase(createScratchResume.rejected, (state, action) => {
 				state.isLoading = false;

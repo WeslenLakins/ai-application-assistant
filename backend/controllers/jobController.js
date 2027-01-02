@@ -1,6 +1,8 @@
 const asyncHandler = require('express-async-handler')
 const { generateText } = require('../config/openai')
 const { wrapController } = require('../middleware/documentErrorMiddleware')
+const { buildCoverLetterPrompt, isValidTone } = require('../common/documentPrompts')
+const { validateEditedText, requireValidId } = require('../common/documentEdits')
 
 const User = require('../models/userModel')
 const Job = require('../models/jobModel')
@@ -79,8 +81,15 @@ const createJob = asyncHandler(async (req, res) => {
     throw new Error('User not found.')
   }
 
+  // Optional tone. Omitted means the default professional tone.
+  const { tone } = req.body
+  if (tone !== undefined && tone !== '' && !isValidTone(tone)) {
+    res.status(400)
+    throw new Error('Please choose a valid tone.')
+  }
+
   // Generate the prompt for the coverLetter to send to OpenAI.
-  const prompt = `You will be given a Job Title, Company, Location, and a Job Description along with the the Job Applicant's Resume. You will write a cover letter for the job applicant that mataches their past experiences from their Resume with the Job Description. Rather than simply outlining the applicant's past experiences, you will give more detail and explain how those experiences will help the applicant succeed at the Company and the Job. Write the cover letter in the same language used in the job description. You will write the cover letter in a modern style with a professional tone without being too formal, as a modern employee might do naturally.  Job Applicant's information -- Job Title: ${jobTitle} Company: ${company} Location: ${location} Job Description: ${jobDescription} Resume: ${resume}`
+  const prompt = buildCoverLetterPrompt({ jobTitle, company, location, jobDescription, resume, tone })
 
   // Generate the coverLetter using OpenAI.
   const coverLetter = await generateText(prompt)
@@ -148,6 +157,8 @@ const updateJob = asyncHandler(async (req, res) => {
     throw new Error('User not found.')
   }
 
+  requireValidId(req, res, 'Cover letter')
+
   // Get the jobs for the user.
   const job = await Job.findById(req.params.id)
 
@@ -163,10 +174,14 @@ const updateJob = asyncHandler(async (req, res) => {
     throw new Error('User not authorized.')
   }
 
-  // Update the job.
-  const updatedJob = await Job.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
-  })
+  // Only the cover letter text can be edited. Other fields, including the owner, are ignored.
+  const coverLetter = validateEditedText(req.body && req.body.coverLetter, res, 'cover letter')
+
+  const updatedJob = await Job.findByIdAndUpdate(
+    req.params.id,
+    { coverLetter },
+    { new: true, runValidators: true }
+  )
 
   // Return the job.
   res.status(200).json(updatedJob)
