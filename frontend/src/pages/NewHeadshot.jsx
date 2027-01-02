@@ -12,6 +12,7 @@ import { db } from "../firebase.config";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import Spinner from "../components/Spinner";
+import BackButton from "../components/BackButton";
 import { toast } from "react-toastify";
 import { v4 as uuidv4 } from "uuid";
 import HeadshotUpgrade from "../components/HeadshotUpgrade";
@@ -221,85 +222,104 @@ function NewHeadshot() {
 		return <Spinner />;
 	}
 
-	if (!allowed) {
-		return (
-			<div className='new-headshot-container'>
-				<header>
-					<p className='pageHeader'>New Headshot</p>
-				</header>
-				<main>
-					<HeadshotUpgrade message={upgradeMessage || accessError} />
-				</main>
-			</div>
-		);
-	}
-
 	return (
-		<div className='new-headshot-container'>
-			<header>
-				<p className='pageHeader'>New Headshot</p>
-			</header>
-			<main>
-				<form onSubmit={onSubmit}>
-					{/* Subject Type Selection */}
-					<div className='form-group'>
-						<label className='formLabel'>Subject Type</label>
-						<select
-							name='subjectType'
-							value={subjectType}
-							onChange={(e) =>
-								setFormData({ ...formData, subjectType: e.target.value })
-							}
-							required
-							className='form-control'>
-							<option value=''>Select Subject Type</option>
-							<option value='Male'>Male</option>
-							<option value='Female'>Female</option>
-							<option value='Other'>Other</option>
-						</select>
+		<div className='workspace-page'>
+			<div className='site-container workspace-narrow'>
+				<BackButton url='/headshots' label='Back to My Headshots' />
+
+				<header className='workspace-header'>
+					<div className='section-eyebrow'>AI Headshots</div>
+					<h1 className='workspace-title'>Generate New Headshots</h1>
+					<p className='workspace-subtitle'>
+						Choose your subject type and preferred background style, then upload
+						at least 4 clear, well-lit photos of yourself.
+					</p>
+				</header>
+
+				{!allowed ? (
+					<HeadshotUpgrade message={upgradeMessage || accessError} />
+				) : (
+					<div className='ui-card'>
+						<form className='ui-form' onSubmit={onSubmit}>
+							<div className='ui-form-grid ui-form-grid-2'>
+								<div className='ui-field'>
+									<label className='ui-label' htmlFor='subjectType'>
+										Subject Type
+									</label>
+									<select
+										id='subjectType'
+										name='subjectType'
+										value={subjectType}
+										onChange={(e) =>
+											setFormData({ ...formData, subjectType: e.target.value })
+										}
+										required
+										className='ui-select'>
+										<option value=''>Select Subject Type</option>
+										<option value='Male'>Male</option>
+										<option value='Female'>Female</option>
+										<option value='Other'>Other</option>
+									</select>
+								</div>
+
+								<div className='ui-field'>
+									<label className='ui-label' htmlFor='imageStyle'>
+										Image Style
+									</label>
+									<select
+										id='imageStyle'
+										name='imageStyle'
+										value={imageStyle}
+										onChange={(e) =>
+											setFormData({ ...formData, imageStyle: e.target.value })
+										}
+										required
+										className='ui-select'>
+										<option value=''>Select Image Style</option>
+										<option value='Professional Headshot'>
+											Professional Headshot
+										</option>
+										<option value='Office Background'>Office Background</option>
+										<option value='Studio Gray Background'>
+											Studio Gray Background
+										</option>
+										<option value='White Background'>White Background</option>
+										<option value='Dark Background'>Dark Background</option>
+									</select>
+								</div>
+							</div>
+
+							<div className='ui-field'>
+								<label className='ui-label' htmlFor='images'>
+									Upload at least 4 photos (JPG or PNG)
+								</label>
+								<div className='file-dropzone'>
+									<input
+										type='file'
+										id='images'
+										onChange={onMutate}
+										max='4'
+										min='4'
+										accept='.jpg,.png,.jpeg'
+										multiple
+										required
+									/>
+								</div>
+								<p className='ui-field-hint'>
+									Use front-facing, well-lit photos with minimal obstructions
+									for best results.
+								</p>
+							</div>
+
+							<button
+								className='ui-btn ui-btn-primary ui-btn-lg ui-btn-full'
+								type='submit'>
+								Create Headshots
+							</button>
+						</form>
 					</div>
-					{/* Image Style Selection */}
-					<div className='form-group'>
-						<label className='formLabel'>Image Style</label>
-						<select
-							name='imageStyle'
-							value={imageStyle}
-							onChange={(e) =>
-								setFormData({ ...formData, imageStyle: e.target.value })
-							}
-							required
-							className='form-control'>
-							<option value=''>Select Image Style</option>
-							<option value='Professional Headshot'>
-								Professional Headshot
-							</option>
-							<option value='Office Background'>Office Background</option>
-							<option value='Studio Gray Background'>Studio Gray Background</option>
-							<option value='White Background'>White Background</option>
-							<option value='Dark Background'>Dark Background</option>
-						</select>
-					</div>
-					{/* File Upload */}
-					<div className='form-group'>
-						<label className='formLabel'>Upload at least 4 Images</label>
-						<input
-							type='file'
-							id='images'
-							onChange={onMutate}
-							max='4'
-							min='4'
-							accept='.jpg,.png,.jpeg'
-							multiple
-							required
-						/>
-					</div>
-					<div>
-						<button className='primaryButton' type='submit'>
-							Create Headshot
-						</button>
-					</div>
-				</form>
-			</main>
+				)}
+			</div>
 		</div>
 	);
 }

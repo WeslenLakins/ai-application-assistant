@@ -1,16 +1,18 @@
 import { Link } from "react-router-dom";
+import { FaLock } from "react-icons/fa";
 
-// Shown when the signed-in user has no active subscription. Same pattern as
-// the Connect Pro upgrade prompt on the Networking Pro page.
 function HeadshotUpgrade({ message }) {
 	return (
-		<section className='networking-upgrade'>
+		<section className='upgrade-card'>
+			<div className='upgrade-card-icon' aria-hidden='true'>
+				<FaLock />
+			</div>
 			<h2>Professional headshots are included with a subscription</h2>
 			<p>
 				{message ||
-					"Subscribe to turn your photos into professional headshots with AI."}
+					"Subscribe to turn your photos into studio-style professional headshots with AI."}
 			</p>
-			<Link to='/subscription' className='btn btn-block'>
+			<Link to='/subscription' className='ui-btn ui-btn-primary ui-btn-lg'>
 				View subscription options
 			</Link>
 		</section>
