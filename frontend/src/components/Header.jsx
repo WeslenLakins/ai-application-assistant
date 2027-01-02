@@ -59,6 +59,16 @@ function Header() {
 						onClick={() => trackLinkClick("Dashboard")}>
 						Dashboard
 					</Link>
+					{user && (
+						<Link
+							to='/interviews'
+							className={`site-nav-link ${
+								isActive("/interviews") || isActive("/screening") ? "is-active" : ""
+							}`}
+							onClick={() => trackLinkClick("Interviews")}>
+							Interviews
+						</Link>
+					)}
 					<Link
 						to={pricingPath}
 						className={`site-nav-link ${isActive("/subscription") ? "is-active" : ""}`}
@@ -135,6 +145,22 @@ function Header() {
 							onClick={() => trackLinkClick("Dashboard")}>
 							Dashboard
 						</Link>
+						{user && (
+							<>
+								<Link
+									to='/interviews'
+									className={`site-nav-link ${isActive("/interviews") ? "is-active" : ""}`}
+									onClick={() => trackLinkClick("Interviews")}>
+									AI Interviews
+								</Link>
+								<Link
+									to='/screening'
+									className={`site-nav-link ${isActive("/screening") ? "is-active" : ""}`}
+									onClick={() => trackLinkClick("Screening")}>
+									Business Screening
+								</Link>
+							</>
+						)}
 						<Link
 							to={pricingPath}
 							className={`site-nav-link ${isActive("/subscription") ? "is-active" : ""}`}

@@ -5,6 +5,8 @@ import {
 	FaFileAlt,
 	FaUsers,
 	FaCameraRetro,
+	FaMicrophone,
+	FaUserTie,
 	FaPlus,
 	FaListUl,
 	FaArrowRight,
@@ -123,6 +125,48 @@ function Dashboard() {
 						<div className='hub-card-actions hub-card-actions-row'>
 							<Link to='/networking-pro' className='ui-btn ui-btn-primary'>
 								<span>Open Connect Pro</span>
+								<FaArrowRight aria-hidden='true' />
+							</Link>
+						</div>
+					</article>
+
+					<article className='hub-card'>
+						<div className='hub-card-head'>
+							<div className='hub-card-icon' aria-hidden='true'>
+								<FaMicrophone />
+							</div>
+							<div>
+								<h2>AI Interview Practice</h2>
+								<p>
+									Practice live voice interviews with company- and role-specific
+									questions, natural follow-ups, and an instant scorecard.
+								</p>
+							</div>
+						</div>
+						<div className='hub-card-actions hub-card-actions-row'>
+							<Link to='/interviews' className='ui-btn ui-btn-primary'>
+								<span>Start Practice</span>
+								<FaArrowRight aria-hidden='true' />
+							</Link>
+						</div>
+					</article>
+
+					<article className='hub-card'>
+						<div className='hub-card-head'>
+							<div className='hub-card-icon' aria-hidden='true'>
+								<FaUserTie />
+							</div>
+							<div>
+								<h2>Business AI Screening</h2>
+								<p>
+									Enterprise hiring teams: generate shareable first-round voice
+									screening links and review candidate scorecards &amp; transcripts.
+								</p>
+							</div>
+						</div>
+						<div className='hub-card-actions hub-card-actions-row'>
+							<Link to='/screening' className='ui-btn ui-btn-primary'>
+								<span>Manage Screenings</span>
 								<FaArrowRight aria-hidden='true' />
 							</Link>
 						</div>

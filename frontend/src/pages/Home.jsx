@@ -7,6 +7,8 @@ import {
 	FaFileSignature,
 	FaEnvelopeOpenText,
 	FaCameraRetro,
+	FaMicrophone,
+	FaUserTie,
 	FaCheck,
 	FaCheckCircle,
 	FaChevronDown,
@@ -31,6 +33,18 @@ const FEATURES = [
 		title: "Networking & AI Outreach",
 		description:
 			"Search for relevant contacts at target companies by domain and generate personalized outreach email drafts you can review and send yourself.",
+	},
+	{
+		icon: FaMicrophone,
+		title: "Live Voice AI Interview Practice",
+		description:
+			"Practice realistic spoken interviews tailored to a specific company and role, complete with natural follow-ups and a detailed scorecard.",
+	},
+	{
+		icon: FaUserTie,
+		title: "Business AI Screening Agent",
+		description:
+			"Enterprise hiring teams can create role-specific first-round voice screenings, send candidate links, and review ranked scorecards and transcripts.",
 	},
 	{
 		icon: FaCameraRetro,
@@ -74,6 +88,7 @@ const PRICING_PLANS = [
 			"Unlimited tailored cover letters",
 			"Resume revision & scratch resume builder",
 			"Company contact search & AI outreach drafts",
+			"Live voice AI interview practice & scorecards",
 			"Professional AI headshot generation",
 			"Saved history for all application materials",
 		],
@@ -88,9 +103,9 @@ const PRICING_PLANS = [
 			"Designed for recruiters, career coaches, and high-volume applicants managing multiple roles.",
 		features: [
 			"Everything included in Individual",
-			"Built for multi-candidate cover letter & resume tailoring",
-			"Fast outreach drafting across target employers",
-			"Centralized workspace for saved documents",
+			"Business AI Screening Agent & shareable candidate links",
+			"Automated first-round voice interviews & candidate scorecards",
+			"Built for hiring teams, recruiters & high-volume workflows",
 			"Cancel anytime with no long-term contract",
 		],
 	},

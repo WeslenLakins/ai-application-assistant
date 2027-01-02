@@ -4,6 +4,7 @@ import Swal from "sweetalert2";
 const INDIVIDUAL_FEATURES = [
 	"Unlimited tailored cover letters",
 	"Resume revision & scratch resume builder",
+	"Live voice AI interview practice & scorecards",
 	"Company contact search & AI outreach drafts",
 	"Professional AI headshot generation",
 	"Cancel anytime in one click",
@@ -11,9 +12,9 @@ const INDIVIDUAL_FEATURES = [
 
 const ENTERPRISE_FEATURES = [
 	"Everything included in Individual",
-	"Designed for recruiters & high-volume applicants",
-	"Tailor resumes and cover letters across multiple roles",
-	"Fast outreach drafting for target companies",
+	"Business AI Screening Agent with shareable candidate links",
+	"Automated live voice first-round candidate interviews",
+	"Candidate scorecards, transcripts & advance recommendations",
 	"Cancel anytime with no long-term contract",
 ];
 
