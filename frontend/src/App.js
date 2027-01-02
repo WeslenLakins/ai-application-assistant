@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, Outlet } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { Analytics } from "@vercel/analytics/react";
@@ -36,14 +36,6 @@ import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Cookies from "./pages/Cookies";
 
-function LegacyLayout() {
-	return (
-		<div className='legacy-page-container'>
-			<Outlet />
-		</div>
-	);
-}
-
 function App() {
 	return (
 		<>
@@ -52,14 +44,25 @@ function App() {
 					<Header />
 					<main className='app-main'>
 						<Routes>
-							{/* Modern full-bleed pages (Phase 1 + Phase 2A/2B) */}
 							<Route path='/' element={<Home />} />
 							<Route path='/login' element={<Login />} />
 							<Route path='/register' element={<Register />} />
 							<Route path='/dashboard' element={<Dashboard />} />
-							<Route path='/subscription' element={<PrivateRoute />}>
-								<Route path='/subscription' element={<Subscription />} />
-							</Route>
+							<Route path='/resume-dashboard' element={<ResumeDashboard />} />
+							<Route
+								path='/scratch-resume-dashboard'
+								element={<ScratchResumeDashboard />}
+							/>
+							<Route path='/posts' element={<Posts />} />
+							<Route path='/post/:id' element={<Post />} />
+							<Route path='/new-post' element={<NewPost />} />
+							<Route path='/edit/:id' element={<UpdatePost />} />
+							<Route path='/about' element={<About />} />
+							<Route path='/contact' element={<Contact />} />
+							<Route path='/terms' element={<Terms />} />
+							<Route path='/privacy' element={<Privacy />} />
+							<Route path='/cookies' element={<Cookies />} />
+
 							<Route
 								path='/new-job'
 								element={<PrivateRoute checkSubscription />}>
@@ -71,11 +74,9 @@ function App() {
 							<Route path='/job/:jobId' element={<PrivateRoute />}>
 								<Route path='/job/:jobId' element={<Job />} />
 							</Route>
-							<Route path='/resume-dashboard' element={<ResumeDashboard />} />
-							<Route
-								path='/scratch-resume-dashboard'
-								element={<ScratchResumeDashboard />}
-							/>
+							<Route path='/networking-pro' element={<PrivateRoute />}>
+								<Route path='/networking-pro' element={<NetworkingPro />} />
+							</Route>
 							<Route path='/new-resume' element={<PrivateRoute />}>
 								<Route path='/new-resume' element={<NewResume />} />
 							</Route>
@@ -100,9 +101,11 @@ function App() {
 									element={<ScratchResume />}
 								/>
 							</Route>
-
-							<Route path='/networking-pro' element={<PrivateRoute />}>
-								<Route path='/networking-pro' element={<NetworkingPro />} />
+							<Route path='/profile' element={<PrivateRoute />}>
+								<Route path='/profile' element={<UserProfile />} />
+							</Route>
+							<Route path='/subscription' element={<PrivateRoute />}>
+								<Route path='/subscription' element={<Subscription />} />
 							</Route>
 							<Route path='/new-headshot' element={<PrivateRoute />}>
 								<Route path='/new-headshot' element={<NewHeadshot />} />
@@ -112,24 +115,6 @@ function App() {
 							</Route>
 							<Route path='/headshot/:id' element={<PrivateRoute />}>
 								<Route path='/headshot/:id' element={<Headshot />} />
-							</Route>
-
-							{/* Remaining pages keep centered container until 2D */}
-							<Route element={<LegacyLayout />}>
-								<Route path='/edit/:id' element={<UpdatePost />} />
-								<Route path='/post/:id' element={<Post />} />
-								<Route path='/posts' element={<Posts />} />
-								<Route path='/new-post' element={<NewPost />} />
-								<Route path='/about' element={<About />} />
-								<Route path='/contact' element={<Contact />} />
-								<Route path='/terms' element={<Terms />} />
-								<Route path='/privacy' element={<Privacy />} />
-								<Route path='/cookies' element={<Cookies />} />
-
-								<Route path='/profile' element={<PrivateRoute />}>
-									<Route path='/profile' element={<UserProfile />} />
-								</Route>
-
 							</Route>
 						</Routes>
 					</main>

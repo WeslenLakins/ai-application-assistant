@@ -2,7 +2,9 @@ import React from 'react'
 
 const Cookies = () => {
   return (
-    <div className='cookies-container'>
+    <div className='workspace-page'>
+      <div className='site-container workspace-narrow'>
+        <article className='prose-card'>
       <h1>Cookie Policy</h1>
       <p>Last modified on 1 Jan 2023</p>
       <p>
@@ -52,6 +54,8 @@ const Cookies = () => {
         them from being added to your computer. However, this may prevent you
         from using certain features on the Website.
       </p>
+        </article>
+      </div>
     </div>
   )
 }

@@ -2,7 +2,9 @@ import React from 'react'
 
 const Privacy = () => {
   return (
-    <div className='privacy-container'>
+    <div className='workspace-page'>
+      <div className='site-container workspace-narrow'>
+        <article className='prose-card'>
       <h1>Privacy Policy</h1>
       <p>Last modified on 7 Dec 2023</p>
       <p>
@@ -217,6 +219,8 @@ const Privacy = () => {
         will deactivate the account and take reasonable measures to promptly
         delete such data from our records.
       </p>
+        </article>
+      </div>
     </div>
   )
 }
