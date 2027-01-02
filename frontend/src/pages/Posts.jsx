@@ -1,17 +1,16 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { useEffect } from "react";
-import { getPosts, getPost, reset } from "../features/posts/postSlice"; // Import getPost
+import { Link } from "react-router-dom";
+import { FaArrowRight } from "react-icons/fa";
+import { getPosts, reset } from "../features/posts/postSlice";
 import Spinner from "../components/Spinner";
-import { useNavigate } from "react-router-dom";
 
 function Posts() {
 	const { posts, isLoading, isError, isSuccess, message } = useSelector(
 		(state) => state.post
 	);
-
+	const { user } = useSelector((state) => state.auth);
 	const dispatch = useDispatch();
-	const navigate = useNavigate();
 
 	useEffect(() => {
 		dispatch(getPosts());
@@ -20,45 +19,67 @@ function Posts() {
 		};
 	}, [dispatch]);
 
-	const handleReadMore = (id) => {
-		dispatch(getPost(id));
-		navigate(`/post/${id}`);
-	};
-
 	if (isLoading) {
 		return <Spinner />;
 	}
 
-	if (isError) {
-		return <div>Error: {message}</div>;
-	}
-
 	return (
-		<div className='blog-posts'>
-			<h1>Posts</h1>
-			{isSuccess && posts.length > 0 ? (
-				posts.map((post) => (
-					<div key={post.id} className='post-card'>
-						<div className='post-content'>
-							<h2 className='post-title'>{post.title}</h2>
-							<p className='post-excerpt'>{post.headline}</p>
-							<div className='post-info'>
-								<span>By {post.author}</span>
-								<span>
-									Published on {new Date(post.createdAt).toLocaleDateString()}
-								</span>
-								<button
-									className='read-more-btn'
-									onClick={() => handleReadMore(post._id)}>
-									Read More
-								</button>
-							</div>
-						</div>
+		<div className='workspace-page'>
+			<div className='site-container'>
+				<header className='workspace-header workspace-header-row'>
+					<div>
+						<div className='section-eyebrow'>Blog &amp; Guides</div>
+						<h1 className='workspace-title'>Career &amp; Application Insights</h1>
+						<p className='workspace-subtitle'>
+							Practical guides on cover letters, resumes, networking, and
+							landing interviews.
+						</p>
 					</div>
-				))
-			) : (
-				<p>No posts found.</p>
-			)}
+					{user && user.isAdmin && (
+						<div className='workspace-actions'>
+							<Link to='/new-post' className='ui-btn ui-btn-primary'>
+								Create New Post
+							</Link>
+						</div>
+					)}
+				</header>
+
+				{isError ? (
+					<div className='ui-alert ui-alert-danger'>Error: {message}</div>
+				) : isSuccess && posts.length > 0 ? (
+					<div className='blog-grid'>
+						{posts.map((post) => (
+							<article key={post._id || post.id} className='blog-card'>
+								<div className='blog-card-meta'>
+									By {post.author} &middot;{" "}
+									{new Date(post.createdAt).toLocaleDateString("en-US", {
+										year: "numeric",
+										month: "long",
+										day: "numeric",
+									})}
+								</div>
+								<h2 className='blog-card-title'>
+									<Link to={`/post/${post._id}`}>{post.title}</Link>
+								</h2>
+								<p className='blog-card-excerpt'>{post.headline}</p>
+								<div className='blog-card-footer'>
+									<Link
+										to={`/post/${post._id}`}
+										className='ui-btn ui-btn-secondary ui-btn-sm'>
+										<span>Read Article</span>
+										<FaArrowRight aria-hidden='true' size={12} />
+									</Link>
+								</div>
+							</article>
+						))}
+					</div>
+				) : (
+					<div className='ui-empty'>
+						<h2>No posts yet</h2>
+						<p>Check back soon for new career and job-search articles.</p>
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }

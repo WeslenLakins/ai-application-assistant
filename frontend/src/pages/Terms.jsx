@@ -2,7 +2,9 @@ import React from 'react'
 
 const Terms = () => {
   return (
-    <div className='terms-container'>
+    <div className='workspace-page'>
+      <div className='site-container workspace-narrow'>
+        <article className='prose-card'>
       <h1>Terms and Conditions</h1>
       <p>Last modified on 30 Dec 2026</p>
       <h2>Introduction</h2>
@@ -194,6 +196,8 @@ const Terms = () => {
         party including our holding, subsidiaries, affiliates, associates, and
         group companies, without any consent of the User.
       </p>
+        </article>
+      </div>
     </div>
   )
 }
