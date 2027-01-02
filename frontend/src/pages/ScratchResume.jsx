@@ -1,12 +1,14 @@
-import { useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import React, { useEffect } from "react";
+import { useParams } from "react-router-dom";
+import { useSelector, useDispatch } from "react-redux";
+import { toast } from "react-toastify";
+import { FaCopy } from "react-icons/fa";
 import {
 	getScratchResumeById,
 	reset,
 } from "../features/scratchResumes/scratchResumeSlice";
-import { useParams } from "react-router-dom";
-import { toast } from "react-toastify";
 import Spinner from "../components/Spinner";
+import BackButton from "../components/BackButton";
 
 function ScratchResume() {
 	const { id } = useParams();
@@ -31,6 +33,14 @@ function ScratchResume() {
 		}
 	}, [isError, message]);
 
+	const handleCopy = () => {
+		if (!scratchResume?.scratchResume) return;
+		navigator.clipboard
+			.writeText(scratchResume.scratchResume)
+			.then(() => toast.success("Resume copied to clipboard!"))
+			.catch((err) => toast.error("Failed to copy resume: " + err));
+	};
+
 	const formatResumeText = (resumeText) => {
 		if (!resumeText) return null;
 
@@ -38,17 +48,15 @@ function ScratchResume() {
 
 		return sections.map((section, index) => {
 			const [sectionHeader, ...content] = section.split("\n").filter(Boolean);
-
-			// Check if the section header is 'WORK EXPERIENCE' to format it as a list
 			const isWorkExperienceSection = sectionHeader === "WORK EXPERIENCE";
 
 			return (
-				<div key={index} className='resume-section'>
+				<div key={index} className='resume-preview-section'>
 					<h2>{sectionHeader}</h2>
 					{isWorkExperienceSection ? (
 						<ul>
 							{content.map((item, lineIndex) => (
-								<li key={lineIndex} className='resume-list-item'>
+								<li key={lineIndex}>
 									{!item.startsWith("•") ? `• ${item}` : item}
 								</li>
 							))}
@@ -56,11 +64,7 @@ function ScratchResume() {
 					) : (
 						<div>
 							{content.map((item, lineIndex) => (
-								<p
-									key={lineIndex}
-									className={
-										sectionHeader !== "SKILLS" ? "" : "resume-list-item"
-									}>
+								<p key={lineIndex}>
 									{sectionHeader !== "SKILLS" || item.startsWith("•")
 										? item
 										: `• ${item}`}
@@ -77,15 +81,43 @@ function ScratchResume() {
 		return <Spinner />;
 	}
 
-	if (!scratchResume?.scratchResume) {
-		return <p>Resume data is not available.</p>;
-	}
-
-	const formattedResume = formatResumeText(scratchResume.scratchResume);
-
 	return (
-		<div className='resume-container'>
-			<div className='resume-page'>{formattedResume}</div>
+		<div className='workspace-page'>
+			<div className='site-container workspace-narrow'>
+				<BackButton url='/scratch-resumes' label='Back to Scratch Resumes' />
+
+				<header className='workspace-header workspace-header-row'>
+					<div>
+						<h1 className='workspace-title'>
+							{scratchResume?.jobTitle || "Generated Resume"}
+						</h1>
+						{scratchResume?.company && (
+							<p className='workspace-subtitle'>{scratchResume.company}</p>
+						)}
+					</div>
+					{scratchResume?.scratchResume && (
+						<div className='workspace-actions'>
+							<button
+								type='button'
+								className='ui-btn ui-btn-primary'
+								onClick={handleCopy}>
+								<FaCopy aria-hidden='true' />
+								<span>Copy Text</span>
+							</button>
+						</div>
+					)}
+				</header>
+
+				{!scratchResume?.scratchResume ? (
+					<div className='ui-alert ui-alert-warning'>
+						Resume data is not available.
+					</div>
+				) : (
+					<article className='doc-paper'>
+						{formatResumeText(scratchResume.scratchResume)}
+					</article>
+				)}
+			</div>
 		</div>
 	);
 }
