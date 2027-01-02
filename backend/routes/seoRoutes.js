@@ -183,6 +183,24 @@ function homeJsonLd() {
 	};
 }
 
+// Vercel keeps the original request path when rewriting, so crawler requests
+// arrive here as /about, /post/:id, etc. Only crawler user agents are rewritten
+// to this function for these paths (see vercel.json), so serve the snapshot.
+router.get(["/", "/about", "/contact", "/posts", "/register", "/login", "/terms", "/privacy", "/cookies"], (req, res, next) => {
+	const ua = String(req.headers["user-agent"] || "");
+	if (req.path === "/" && !/facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterest|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|W3C_Validator/i.test(ua)) {
+		return next();
+	}
+	req.query = Object.assign({}, req.query, { path: req.path });
+	req.url = "/prerender?path=" + encodeURIComponent(req.path);
+	return router.handle(req, res, next);
+});
+router.get("/post/:id", (req, res, next) => {
+	req.query = Object.assign({}, req.query, { path: "/post/" + req.params.id });
+	req.url = "/prerender?path=" + encodeURIComponent("/post/" + req.params.id);
+	return router.handle(req, res, next);
+});
+
 // GET /api/seo/prerender?path=/post/:id
 // Crawlable HTML snapshot of public pages, served only to social/link-preview
 // crawlers via user-agent rewrites in vercel.json. Regular visitors get the app.

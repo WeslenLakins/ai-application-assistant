@@ -28,9 +28,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
-app.get("/", (req, res) => {
-	res.status(200).json({ message: "Welcome to the Support Desk API." });
-});
+// (The API welcome message for "/" is registered after the SEO routes.)
 
 app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/jobs", require("./routes/jobRoutes"));
@@ -63,6 +61,9 @@ app.use((req, res, next) => {
 });
 app.use(seoRoutes);
 app.use("/api/seo", seoRoutes);
+app.get("/", (req, res) => {
+	res.status(200).json({ message: "Welcome to the Support Desk API." });
+});
 
 // Error Handler
 app.use(errorHandler);
