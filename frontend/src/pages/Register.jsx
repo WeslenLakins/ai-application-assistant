@@ -1,18 +1,17 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { FaUser } from "react-icons/fa";
 import { useSelector, useDispatch } from "react-redux";
 import { register, reset } from "../features/auth/authSlice";
 import Spinner from "../components/Spinner";
 import { track } from "@vercel/analytics";
 import {
-	createUserWithEmailAndPassword,
 	getAuth,
+	createUserWithEmailAndPassword,
 	updateProfile,
 } from "firebase/auth";
-import { setDoc, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "../firebase.config";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import OAuth from "../components/OAuth";
 
 function Register() {
@@ -37,13 +36,13 @@ function Register() {
 			toast.error(message);
 		}
 
-		// Redirect new users into the product once registration succeeds
+		// Redirect into the product once registration succeeds
 		if (isSuccess && user) {
 			navigate("/dashboard");
 		}
 
 		dispatch(reset());
-	}, [isError, isSuccess, isLoading, message, user, navigate, dispatch]);
+	}, [isError, isSuccess, user, message, navigate, dispatch]);
 
 	const onChange = (e) => {
 		setFormData((prevState) => ({
@@ -57,49 +56,29 @@ function Register() {
 
 		if (password !== passwordConfirm) {
 			toast.error("Passwords do not match");
-			return; // Stop execution if passwords don't match
+			return;
 		}
 
 		try {
-			// Step 1: Create user in Firebase Authentication
 			const auth = getAuth();
 			const userCredential = await createUserWithEmailAndPassword(
 				auth,
 				email,
 				password
 			);
-			const user = userCredential.user;
+			const firebaseUser = userCredential.user;
+			await updateProfile(firebaseUser, { displayName: name });
 
-			// Optional: Update profile with additional details, like displayName
-			await updateProfile(auth.currentUser, {
-				displayName: name,
-			});
+			const formDataCopy = { ...formData };
+			delete formDataCopy.password;
+			delete formDataCopy.passwordConfirm;
+			formDataCopy.timestamp = serverTimestamp();
 
-			// Step 2: Create a document in Firestore with the user's details
-			await setDoc(doc(db, "users", user.uid), {
-				name,
-				email,
-				createdAt: serverTimestamp(),
-			});
+			await setDoc(doc(db, "users", firebaseUser.uid), formDataCopy);
 
-			// Step 3: Dispatch the signUp action for MongoDB creation
-			// Assuming your signUp action expects user data and the Firebase user UID
-			const userDataForMongoDB = {
-				name,
-				email,
-				password,
-			};
-			dispatch(register(userDataForMongoDB));
-
-			// Track the signup without sending personal information
-			track("user_registered", {
-				method: "email",
-			});
-
-			// Step 4: Handle success case, like redirecting or showing a message
-			toast.success("Account created successfully");
-			// The redirect into the product happens once registration succeeds (see effect above).
-			// Navigating here immediately would unmount this page before the request finishes.
+			const userData = { name, email, password };
+			track("Signup");
+			dispatch(register(userData));
 		} catch (error) {
 			console.error("Error creating user:", error.message);
 			toast.error("Error creating account. Please try again.");
@@ -111,76 +90,101 @@ function Register() {
 	}
 
 	return (
-		<>
-			<section className='heading'>
-				<h1>
-					<FaUser /> Sign Up
-				</h1>
-				<p>
-					Create an account for free. Get hired. No credit card information
-					required.
-				</p>
-			</section>
+		<div className='auth-page'>
+			<div className='auth-card'>
+				<div className='auth-header'>
+					<h1>Create your free account</h1>
+					<p>Get started in seconds. No credit card required.</p>
+				</div>
 
-			<section className='form'>
-				<form onSubmit={onSubmit}>
-					<div className='form-group'>
+				<form className='auth-form' onSubmit={onSubmit}>
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='name'>
+							Full name
+						</label>
 						<input
 							type='text'
-							className='form-control'
+							className='ui-input'
 							id='name'
 							name='name'
 							value={name}
 							onChange={onChange}
-							placeholder='Enter your name'
+							placeholder='Jane Doe'
+							autoComplete='name'
 							required
 						/>
 					</div>
-					<div className='form-group'>
+
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='email'>
+							Email address
+						</label>
 						<input
 							type='email'
-							className='form-control'
+							className='ui-input'
 							id='email'
 							name='email'
 							value={email}
 							onChange={onChange}
-							placeholder='Enter your email'
+							placeholder='you@example.com'
+							autoComplete='email'
 							required
 						/>
 					</div>
-					<div className='form-group'>
+
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='password'>
+							Password
+						</label>
 						<input
 							type='password'
-							className='form-control'
+							className='ui-input'
 							id='password'
 							name='password'
 							value={password}
 							onChange={onChange}
-							placeholder='Enter your password'
+							placeholder='Create a password'
+							autoComplete='new-password'
 							required
 						/>
 					</div>
-					<div className='form-group'>
+
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='passwordConfirm'>
+							Confirm password
+						</label>
 						<input
 							type='password'
-							className='form-control'
+							className='ui-input'
 							id='passwordConfirm'
 							name='passwordConfirm'
 							value={passwordConfirm}
 							onChange={onChange}
-							placeholder='Confirm your password'
+							placeholder='Re-enter your password'
+							autoComplete='new-password'
 							required
 						/>
 					</div>
-					<div className='form-group'>
-						<button type='submit' className='btn btn-block'>
-							Submit
-						</button>
-					</div>
+
+					<button
+						type='submit'
+						className='ui-btn ui-btn-primary ui-btn-lg ui-btn-full'>
+						Create Free Account
+					</button>
 				</form>
+
+				<div className='auth-divider'>or continue with</div>
+
 				<OAuth />
-			</section>
-		</>
+
+				<p className='auth-footer'>
+					Already have an account?{" "}
+					<Link to='/login' className='auth-link'>
+						Sign in
+					</Link>
+				</p>
+			</div>
+		</div>
 	);
 }
 

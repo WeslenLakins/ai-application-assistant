@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
-import { useNavigate } from "react-router-dom";
-import { FaSignInAlt } from "react-icons/fa";
+import { Link, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { login, reset } from "../features/auth/authSlice";
 import Spinner from "../components/Spinner";
@@ -54,7 +53,7 @@ function Login() {
 			password,
 		};
 
-		// Track the 'Login' event without custom data
+		// Track the 'Signin' event without custom data
 		track("Signin");
 		dispatch(login(userData));
 	};
@@ -64,53 +63,67 @@ function Login() {
 	}
 
 	return (
-		<>
-			<section className='heading'>
-				<h1>
-					<FaSignInAlt /> Sign In
-				</h1>
-				<p>
-					Welcome back, wise one. Please sign in to access the job materials you
-					have created.
-				</p>
-			</section>
+		<div className='auth-page'>
+			<div className='auth-card'>
+				<div className='auth-header'>
+					<h1>Welcome back</h1>
+					<p>Sign in to access your saved cover letters, resumes, and tools.</p>
+				</div>
 
-			<section className='form'>
-				<form onSubmit={onSubmit}>
-					<div className='form-group'>
+				<form className='auth-form' onSubmit={onSubmit}>
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='email'>
+							Email address
+						</label>
 						<input
 							type='email'
-							className='form-control'
+							className='ui-input'
 							id='email'
 							name='email'
 							value={email}
 							onChange={onChange}
-							placeholder='Enter your email'
+							placeholder='you@example.com'
+							autoComplete='email'
 							required
 						/>
 					</div>
-					<div className='form-group'>
+
+					<div className='ui-field'>
+						<label className='ui-label' htmlFor='password'>
+							Password
+						</label>
 						<input
 							type='password'
-							className='form-control'
+							className='ui-input'
 							id='password'
 							name='password'
 							value={password}
 							onChange={onChange}
 							placeholder='Enter your password'
+							autoComplete='current-password'
 							required
 						/>
 					</div>
-					<div className='form-group'>
-						<button type='submit' className='btn btn-block'>
-							Submit
-						</button>
-					</div>
+
+					<button
+						type='submit'
+						className='ui-btn ui-btn-primary ui-btn-lg ui-btn-full'>
+						Sign In
+					</button>
 				</form>
 
+				<div className='auth-divider'>or continue with</div>
+
 				<OAuth />
-			</section>
-		</>
+
+				<p className='auth-footer'>
+					Don&apos;t have an account?{" "}
+					<Link to='/register' className='auth-link'>
+						Sign up free
+					</Link>
+				</p>
+			</div>
+		</div>
 	);
 }
 

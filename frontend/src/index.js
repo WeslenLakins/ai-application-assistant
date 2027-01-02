@@ -5,7 +5,9 @@ import { persistor, store } from "./app/store";
 import { PersistGate } from "redux-persist/integration/react";
 import App from "./App";
 import reportWebVitals from "./reportWebVitals";
+import "./styles/tokens.css";
 import "./index.css";
+import "./styles/ui.css";
 
 const container = document.getElementById("root");
 const root = createRoot(container);
