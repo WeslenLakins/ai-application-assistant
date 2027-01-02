@@ -96,7 +96,7 @@ const PRICING_PLANS = [
 	},
 ];
 
-const FAQS = [
+export const FAQS = [
 	{
 		question: "Can I try AI Application Assistant for free?",
 		answer:

@@ -28,9 +28,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
-app.get("/", (req, res) => {
-	res.status(200).json({ message: "Welcome to the Support Desk API." });
-});
+// (The API welcome message for "/" is registered after the SEO routes.)
 
 app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/jobs", require("./routes/jobRoutes"));
@@ -41,6 +39,31 @@ app.use("/api/outreach", require("./routes/outreachRoutes"));
 app.use("/api/resumes", require("./routes/resumeRoutes"));
 app.use("/api/scratch-resumes", require("./routes/scratchResumeRoutes"));
 app.use("/api/leap-ai", require("./routes/leapAiRoutes"));
+
+// SEO endpoints: /sitemap.xml and /robots.txt (rewritten here by vercel.json)
+// and /api/seo/prerender for link-preview crawlers.
+const seoRoutes = require("./routes/seoRoutes");
+// vercel.json rewrites /sitemap.xml, /robots.txt and crawler page requests to
+// /api?__seo=..., because a rewrite straight to /api/seo/... is not routed to this function.
+app.use((req, res, next) => {
+	if (req.path === "/api" && req.query && req.query.__seo) {
+		const target = {
+			sitemap: "/sitemap.xml",
+			robots: "/robots.txt",
+			prerender: "/prerender",
+		}[req.query.__seo];
+		if (target) {
+			const qs = req.url.includes("?") ? req.url.slice(req.url.indexOf("?") + 1) : "";
+			req.url = target + (qs ? "?" + qs : "");
+		}
+	}
+	next();
+});
+app.use(seoRoutes);
+app.use("/api/seo", seoRoutes);
+app.get("/", (req, res) => {
+	res.status(200).json({ message: "Welcome to the Support Desk API." });
+});
 
 // Error Handler
 app.use(errorHandler);

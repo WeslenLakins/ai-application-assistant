@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { FaArrowRight } from "react-icons/fa";
 import { getPosts, reset } from "../features/posts/postSlice";
 import Spinner from "../components/Spinner";
+import { readingTimeMinutes } from "../utils/postContent";
 
 function Posts() {
 	const { posts, isLoading, isError, isSuccess, message } = useSelector(
@@ -48,15 +49,22 @@ function Posts() {
 					<div className='ui-alert ui-alert-danger'>Error: {message}</div>
 				) : isSuccess && posts.length > 0 ? (
 					<div className='blog-grid'>
-						{posts.map((post) => (
+						{[...posts]
+							.sort(
+								(a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+							)
+							.map((post) => (
 							<article key={post._id || post.id} className='blog-card'>
 								<div className='blog-card-meta'>
 									By {post.author} &middot;{" "}
-									{new Date(post.createdAt).toLocaleDateString("en-US", {
-										year: "numeric",
-										month: "long",
-										day: "numeric",
-									})}
+									<time dateTime={post.createdAt}>
+										{new Date(post.createdAt).toLocaleDateString("en-US", {
+											year: "numeric",
+											month: "long",
+											day: "numeric",
+										})}
+									</time>{" "}
+									&middot; {readingTimeMinutes(post.content)} min read
 								</div>
 								<h2 className='blog-card-title'>
 									<Link to={`/post/${post._id}`}>{post.title}</Link>
