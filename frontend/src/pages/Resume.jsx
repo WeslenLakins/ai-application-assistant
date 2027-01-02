@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { toast } from "react-toastify";
 import { useSelector, useDispatch } from "react-redux";
-import { getResumeById, reset } from "../features/resumes/resumeSlice";
 import { useParams } from "react-router-dom";
+import { FaCopy, FaDownload } from "react-icons/fa";
+import { getResumeById, reset } from "../features/resumes/resumeSlice";
 import Spinner from "../components/Spinner";
+import BackButton from "../components/BackButton";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 
@@ -29,30 +31,21 @@ function Resume() {
 		};
 	}, [isSuccess, dispatch]);
 
-	if (isError) {
-		toast.error(message);
-	}
+	useEffect(() => {
+		if (isError) {
+			toast.error(message);
+		}
+	}, [isError, message]);
 
 	if (isLoading) {
 		return <Spinner />;
 	}
 
-	const applyPdfStyles = (element) => {
-		// Add PDF specific class
-		element.classList.add("pdf-content");
-		// Apply additional styles or manipulations here if necessary
-	};
-
-	const removePdfStyles = (element) => {
-		// Remove PDF specific class
-		element.classList.remove("pdf-content");
-		// Remove additional styles or manipulations here if necessary
-	};
-
 	const handleDownloadPdf = async () => {
 		const element = document.getElementById("resumeContent");
+		if (!element) return;
 		const clonedElement = element.cloneNode(true);
-		applyPdfStyles(clonedElement);
+		clonedElement.classList.add("pdf-content");
 		document.body.appendChild(clonedElement);
 
 		const pdf = new jsPDF({
@@ -61,25 +54,21 @@ function Resume() {
 			format: "letter",
 		});
 
-		// We are capturing the entire resume content now, not individual sections
 		try {
 			const canvas = await html2canvas(clonedElement, {
 				scale: 1,
 				scrollX: 0,
 				scrollY: 0,
-				useCORS: true, // This is important if you're loading external resources
+				useCORS: true,
 			});
 			const imgData = canvas.toDataURL("image/png");
 			const imgProps = pdf.getImageProperties(imgData);
-			let pdfWidth = pdf.internal.pageSize.getWidth();
-			let pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+			const pdfWidth = pdf.internal.pageSize.getWidth();
+			const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
-			// Add the first page
 			pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
 
-			// Check if the content height exceeds one page, add new pages as necessary
 			let remainingHeight = imgProps.height - pdf.internal.pageSize.getHeight();
-
 			while (remainingHeight > 0) {
 				pdf.addPage();
 				pdf.addImage(
@@ -97,12 +86,13 @@ function Resume() {
 		}
 
 		pdf.save("resume.pdf");
-		removePdfStyles(clonedElement);
+		clonedElement.classList.remove("pdf-content");
 		document.body.removeChild(clonedElement);
 	};
 
 	const handleCopyToClipboard = () => {
-		const text = document.getElementById("resumeContent").innerText;
+		const el = document.getElementById("resumeContent");
+		const text = el ? el.innerText : "";
 		navigator.clipboard
 			.writeText(text)
 			.then(() => toast.success("Resume copied to clipboard!"))
@@ -110,34 +100,64 @@ function Resume() {
 	};
 
 	return (
-		<>
-			<section className='job-details'>
-				<h1>Job Details</h1>
-				<p>{new Date(resume.createdAt).toLocaleString("en-US")}</p>
-				<p>{resume.jobTitle}</p>
-				<p>{resume.company}</p>
-				<p>{resume.location}</p>
-			</section>
-			<hr />
-			<section id='resumeContent' className='paper'>
-				<div style={{ margin: "10px", lineHeight: "1.6" }}>
-					{resume.newResume &&
-						resume.newResume.split("\n").map((paragraph, index) => (
-							<p key={index} style={{ marginBottom: "20px" }}>
-								{paragraph}
-							</p>
-						))}
+		<div className='workspace-page'>
+			<div className='site-container workspace-narrow'>
+				<BackButton url='/resumes' label='Back to Resumes' />
+
+				<header className='workspace-header workspace-header-row'>
+					<div>
+						<h1 className='workspace-title'>
+							{resume.jobTitle || "Revised Resume"}
+						</h1>
+						<p className='workspace-subtitle'>
+							Created{" "}
+							{resume.createdAt
+								? new Date(resume.createdAt).toLocaleString("en-US")
+								: ""}
+						</p>
+					</div>
+					<div className='workspace-actions'>
+						<button
+							type='button'
+							className='ui-btn ui-btn-secondary'
+							onClick={handleCopyToClipboard}>
+							<FaCopy aria-hidden='true' />
+							<span>Copy Text</span>
+						</button>
+						<button
+							type='button'
+							className='ui-btn ui-btn-primary'
+							onClick={handleDownloadPdf}>
+							<FaDownload aria-hidden='true' />
+							<span>Download PDF</span>
+						</button>
+					</div>
+				</header>
+
+				<div className='doc-meta-grid'>
+					<div className='doc-meta-item'>
+						<div className='doc-meta-label'>Job Title</div>
+						<div className='doc-meta-value'>{resume.jobTitle || "—"}</div>
+					</div>
+					<div className='doc-meta-item'>
+						<div className='doc-meta-label'>Company</div>
+						<div className='doc-meta-value'>{resume.company || "—"}</div>
+					</div>
+					<div className='doc-meta-item'>
+						<div className='doc-meta-label'>Location</div>
+						<div className='doc-meta-value'>{resume.location || "—"}</div>
+					</div>
 				</div>
-			</section>
-			<div className='actions'>
-				<button className='btn' onClick={handleDownloadPdf}>
-					Download PDF
-				</button>
-				<button className='btn' onClick={handleCopyToClipboard}>
-					Copy to Clipboard
-				</button>
+
+				<article id='resumeContent' className='doc-paper'>
+					{resume.newResume &&
+						resume.newResume
+							.split("\n")
+							.filter((line) => line.trim() !== "")
+							.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+				</article>
 			</div>
-		</>
+		</div>
 	);
 }
 

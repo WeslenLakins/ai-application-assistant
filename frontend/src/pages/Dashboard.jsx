@@ -1,93 +1,160 @@
 import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
-	FaLaptop,
-	FaListAlt,
-	FaSyncAlt,
-	FaUsers,
+	FaFileSignature,
 	FaFileAlt,
-	FaFile,
+	FaUsers,
+	FaCameraRetro,
+	FaPlus,
+	FaListUl,
+	FaArrowRight,
 } from "react-icons/fa";
 import { track } from "@vercel/analytics";
 
 function Dashboard() {
-	// Event handler for 'Generate Cover Letter' button click
+	const { user } = useSelector((state) => state.auth);
+
 	const handleGenerateCoverLetterClick = () => {
-		track("Generate Cover Letter Clicked"); // Tracking event
+		track("Generate Cover Letter Clicked");
 	};
 
-	// Event handler for 'Review Cover Letters' button click
 	const handleReviewCoverLettersClick = () => {
-		track("Review Cover Letters Clicked"); // Tracking event
+		track("Review Cover Letters Clicked");
 	};
+
+	const firstName = user?.name ? user.name.split(" ")[0] : null;
 
 	return (
-		<>
-			<section className='heading'>
-				<h1>
-					<FaLaptop /> AI Application Assistant
-				</h1>
-				<p>How can we help streamline your application process?</p>
-			</section>
+		<div className='workspace-page'>
+			<div className='site-container'>
+				<header className='workspace-header workspace-header-row'>
+					<div>
+						<div className='section-eyebrow'>Workspace</div>
+						<h1 className='workspace-title'>
+							{firstName ? `Welcome back, ${firstName}` : "Application Workspace"}
+						</h1>
+						<p className='workspace-subtitle'>
+							Choose a tool below to create tailored cover letters, build or
+							revise resumes, find networking contacts, or generate headshots.
+						</p>
+					</div>
+					<div className='workspace-actions'>
+						<Link
+							to='/new-job'
+							className='ui-btn ui-btn-primary'
+							onClick={handleGenerateCoverLetterClick}>
+							<FaPlus aria-hidden='true' />
+							<span>New Cover Letter</span>
+						</Link>
+					</div>
+				</header>
 
-			<br />
-			<section className='sub-heading'>
-				<h2>Cover Letters</h2>
-			</section>
-			<Link
-				to='/new-job'
-				className='btn btn-reverse btn-block'
-				onClick={handleGenerateCoverLetterClick}>
-				<FaSyncAlt /> Generate New Cover Letter
-			</Link>
+				<div className='hub-grid'>
+					<article className='hub-card'>
+						<div className='hub-card-head'>
+							<div className='hub-card-icon' aria-hidden='true'>
+								<FaFileSignature />
+							</div>
+							<div>
+								<h2>Cover Letters</h2>
+								<p>
+									Generate role-specific cover letters matched to any job
+									description and your resume, then copy or download as PDF.
+								</p>
+							</div>
+						</div>
+						<div className='hub-card-actions hub-card-actions-row'>
+							<Link
+								to='/new-job'
+								className='ui-btn ui-btn-primary'
+								onClick={handleGenerateCoverLetterClick}>
+								<FaPlus aria-hidden='true' />
+								<span>Generate New</span>
+							</Link>
+							<Link
+								to='/jobs'
+								className='ui-btn ui-btn-secondary'
+								onClick={handleReviewCoverLettersClick}>
+								<FaListUl aria-hidden='true' />
+								<span>View Saved</span>
+							</Link>
+						</div>
+					</article>
 
-			<Link
-				to='/jobs'
-				className='btn btn-block'
-				onClick={handleReviewCoverLettersClick}>
-				<FaListAlt /> View Cover Letters
-			</Link>
+					<article className='hub-card'>
+						<div className='hub-card-head'>
+							<div className='hub-card-icon' aria-hidden='true'>
+								<FaFileAlt />
+							</div>
+							<div>
+								<h2>Resumes</h2>
+								<p>
+									Tailor an existing resume to a specific posting or build a
+									structured resume from scratch.
+								</p>
+							</div>
+						</div>
+						<div className='hub-card-actions hub-card-actions-row'>
+							<Link to='/resume-dashboard' className='ui-btn ui-btn-primary'>
+								<span>Revise Existing</span>
+								<FaArrowRight aria-hidden='true' />
+							</Link>
+							<Link
+								to='/scratch-resume-dashboard'
+								className='ui-btn ui-btn-secondary'>
+								<span>Build from Scratch</span>
+							</Link>
+						</div>
+					</article>
 
-			<br />
+					<article className='hub-card'>
+						<div className='hub-card-head'>
+							<div className='hub-card-icon' aria-hidden='true'>
+								<FaUsers />
+							</div>
+							<div>
+								<h2>Networking &amp; Outreach</h2>
+								<p>
+									Find contacts at target companies by domain and generate
+									personalized outreach email drafts to review and send yourself.
+								</p>
+							</div>
+						</div>
+						<div className='hub-card-actions hub-card-actions-row'>
+							<Link to='/networking-pro' className='ui-btn ui-btn-primary'>
+								<span>Open Connect Pro</span>
+								<FaArrowRight aria-hidden='true' />
+							</Link>
+						</div>
+					</article>
 
-			<section className='sub-heading'>
-				<h2>Resumes</h2>
-
-				<Link
-					to='/scratch-resume-dashboard'
-					className='btn btn-reverse btn-block'>
-					<FaFile /> New Resume from Scratch Dashboard
-				</Link>
-
-				<Link to='/resume-dashboard' className='btn btn-block'>
-					<FaFileAlt />
-					New Resume Using Existing Resume Dashboard
-				</Link>
-			</section>
-
-			<br />
-			<section className='sub-heading'>
-				<h2>Networking</h2>
-
-				<Link to='/networking-pro' className='btn btn-block'>
-					<FaUsers /> Connect Pro
-				</Link>
-			</section>
-
-			<br />
-			<section className='sub-heading'>
-				<h2>Professional Headshots</h2>
-				<Link to='/new-headshot' className='btn btn-reverse btn-block'>
-					<FaSyncAlt /> Generate New Headshot
-				</Link>
-				<Link to='/headshots' className='btn btn-block'>
-					<FaListAlt /> View Headshots
-				</Link>
-			</section>
-
-			<br />
-			<br />
-			<br />
-		</>
+					<article className='hub-card'>
+						<div className='hub-card-head'>
+							<div className='hub-card-icon' aria-hidden='true'>
+								<FaCameraRetro />
+							</div>
+							<div>
+								<h2>Professional Headshots</h2>
+								<p>
+									Upload casual photos and generate clean, studio-style AI
+									headshots saved permanently to your account.
+								</p>
+							</div>
+						</div>
+						<div className='hub-card-actions hub-card-actions-row'>
+							<Link to='/new-headshot' className='ui-btn ui-btn-primary'>
+								<FaPlus aria-hidden='true' />
+								<span>Generate Headshots</span>
+							</Link>
+							<Link to='/headshots' className='ui-btn ui-btn-secondary'>
+								<FaListUl aria-hidden='true' />
+								<span>View Gallery</span>
+							</Link>
+						</div>
+					</article>
+				</div>
+			</div>
+		</div>
 	);
 }
 

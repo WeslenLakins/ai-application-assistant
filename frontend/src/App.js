@@ -52,68 +52,68 @@ function App() {
 					<Header />
 					<main className='app-main'>
 						<Routes>
-							{/* Phase 1 full-bleed modern pages */}
+							{/* Modern full-bleed pages (Phase 1 + Phase 2A/2B) */}
 							<Route path='/' element={<Home />} />
 							<Route path='/login' element={<Login />} />
 							<Route path='/register' element={<Register />} />
+							<Route path='/dashboard' element={<Dashboard />} />
 							<Route path='/subscription' element={<PrivateRoute />}>
 								<Route path='/subscription' element={<Subscription />} />
 							</Route>
-
-							{/* Phase 2 pages keep their centered container */}
-							<Route element={<LegacyLayout />}>
+							<Route
+								path='/new-job'
+								element={<PrivateRoute checkSubscription />}>
+								<Route path='/new-job' element={<NewJob />} />
+							</Route>
+							<Route path='/jobs' element={<PrivateRoute />}>
+								<Route path='/jobs' element={<Jobs />} />
+							</Route>
+							<Route path='/job/:jobId' element={<PrivateRoute />}>
+								<Route path='/job/:jobId' element={<Job />} />
+							</Route>
+							<Route path='/resume-dashboard' element={<ResumeDashboard />} />
+							<Route
+								path='/scratch-resume-dashboard'
+								element={<ScratchResumeDashboard />}
+							/>
+							<Route path='/new-resume' element={<PrivateRoute />}>
+								<Route path='/new-resume' element={<NewResume />} />
+							</Route>
+							<Route path='/resumes' element={<PrivateRoute />}>
+								<Route path='/resumes' element={<Resumes />} />
+							</Route>
+							<Route path='/resume/:id' element={<PrivateRoute />}>
+								<Route path='/resume/:id' element={<Resume />} />
+							</Route>
+							<Route path='/new-scratch-resume' element={<PrivateRoute />}>
 								<Route
-									path='/scratch-resume-dashboard'
-									element={<ScratchResumeDashboard />}
+									path='/new-scratch-resume'
+									element={<NewScratchResume />}
 								/>
-								<Route path='/resume-dashboard' element={<ResumeDashboard />} />
+							</Route>
+							<Route path='/scratch-resumes' element={<PrivateRoute />}>
+								<Route path='/scratch-resumes' element={<ScratchResumes />} />
+							</Route>
+							<Route path='/scratch-resume/:id' element={<PrivateRoute />}>
+								<Route
+									path='/scratch-resume/:id'
+									element={<ScratchResume />}
+								/>
+							</Route>
+
+							{/* Remaining pages keep centered container until 2C/2D */}
+							<Route element={<LegacyLayout />}>
 								<Route path='/edit/:id' element={<UpdatePost />} />
 								<Route path='/post/:id' element={<Post />} />
 								<Route path='/posts' element={<Posts />} />
 								<Route path='/new-post' element={<NewPost />} />
 								<Route path='/about' element={<About />} />
-								<Route path='/dashboard' element={<Dashboard />} />
 								<Route path='/contact' element={<Contact />} />
 								<Route path='/terms' element={<Terms />} />
 								<Route path='/privacy' element={<Privacy />} />
 								<Route path='/cookies' element={<Cookies />} />
-								<Route
-									path='/new-job'
-									element={<PrivateRoute checkSubscription />}>
-									<Route path='/new-job' element={<NewJob />} />
-								</Route>
-								<Route path='/jobs' element={<PrivateRoute />}>
-									<Route path='/jobs' element={<Jobs />} />
-								</Route>
-								<Route path='/job/:jobId' element={<PrivateRoute />}>
-									<Route path='/job/:jobId' element={<Job />} />
-								</Route>
 								<Route path='/networking-pro' element={<PrivateRoute />}>
 									<Route path='/networking-pro' element={<NetworkingPro />} />
-								</Route>
-								<Route path='/new-resume' element={<PrivateRoute />}>
-									<Route path='/new-resume' element={<NewResume />} />
-								</Route>
-								<Route path='/resumes' element={<PrivateRoute />}>
-									<Route path='/resumes' element={<Resumes />} />
-								</Route>
-								<Route path='/resume/:id' element={<PrivateRoute />}>
-									<Route path='/resume/:id' element={<Resume />} />
-								</Route>
-								<Route path='/new-scratch-resume' element={<PrivateRoute />}>
-									<Route
-										path='/new-scratch-resume'
-										element={<NewScratchResume />}
-									/>
-								</Route>
-								<Route path='/scratch-resumes' element={<PrivateRoute />}>
-									<Route path='/scratch-resumes' element={<ScratchResumes />} />
-								</Route>
-								<Route path='/scratch-resume/:id' element={<PrivateRoute />}>
-									<Route
-										path='/scratch-resume/:id'
-										element={<ScratchResume />}
-									/>
 								</Route>
 								<Route path='/profile' element={<PrivateRoute />}>
 									<Route path='/profile' element={<UserProfile />} />

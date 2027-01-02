@@ -1,133 +1,162 @@
-import { useState, useEffect } from 'react'
-import { useSelector, useDispatch } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
-import { toast } from 'react-toastify'
-import { createJob, reset } from '../features/jobs/jobSlice'
-import Spinner from '../components/Spinner'
-import BackButton from '../components/BackButton'
+import { useState, useEffect } from "react";
+import { useSelector, useDispatch } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import { FaInfoCircle } from "react-icons/fa";
+import { createJob, reset } from "../features/jobs/jobSlice";
+import Spinner from "../components/Spinner";
+import BackButton from "../components/BackButton";
 
 function NewJob() {
-  // eslint-disable-next-line no-unused-vars
-  const user = useSelector((state) => state.auth)
-  const { isLoading, isError, isSuccess, message } = useSelector(
-    (state) => state.jobs
-  )
+	const { isLoading, isError, isSuccess, message } = useSelector(
+		(state) => state.jobs
+	);
 
-  const [jobTitle, setJobTitle] = useState('')
-  const [company, setCompany] = useState('')
-  const [location, setLocation] = useState('')
-  const [jobDescription, setJobDescription] = useState('')
-  const [resume, setResume] = useState('')
+	const [jobTitle, setJobTitle] = useState("");
+	const [company, setCompany] = useState("");
+	const [location, setLocation] = useState("");
+	const [jobDescription, setJobDescription] = useState("");
+	const [resume, setResume] = useState("");
 
-  // Initialize dispatch and navigate
-  const dispatch = useDispatch()
-  const navigate = useNavigate()
+	const dispatch = useDispatch();
+	const navigate = useNavigate();
 
-  useEffect(() => {
-    if (isError) {
-      toast.error(message)
-      dispatch(reset())
-    }
+	useEffect(() => {
+		if (isError) {
+			toast.error(message);
+			dispatch(reset());
+		}
 
-    if (isSuccess) {
-      dispatch(reset())
-      navigate('/jobs')
-    }
+		if (isSuccess) {
+			dispatch(reset());
+			navigate("/jobs");
+		}
+	}, [isError, isSuccess, message, dispatch, navigate]);
 
-    // dispatch(reset());
-  }, [isError, isSuccess, message, dispatch, navigate])
+	const onSubmit = (e) => {
+		e.preventDefault();
+		dispatch(createJob({ jobTitle, company, location, jobDescription, resume }));
+	};
 
-  const onSubmit = (e) => {
-    e.preventDefault()
-    dispatch(createJob({ jobTitle, company, location, jobDescription, resume }))
-  }
+	if (isLoading) {
+		return <Spinner />;
+	}
 
-  if (isLoading) {
-    return <Spinner />
-  }
+	return (
+		<div className='workspace-page'>
+			<div className='site-container workspace-narrow'>
+				<BackButton url='/dashboard' label='Back to Dashboard' />
 
-  return (
-    <>
-      <BackButton url='/' />
-      <section className='heading'>
-        <h1>Generate Cover Letter</h1>
-        <p>Please fill out the form below</p>
-      </section>
+				<header className='workspace-header'>
+					<h1 className='workspace-title'>Generate Cover Letter</h1>
+					<p className='workspace-subtitle'>
+						Enter the target role details and paste your resume to create a
+						tailored cover letter.
+					</p>
+				</header>
 
-      <section className='form'>
-        <form onSubmit={onSubmit}>
-          <div className='form-group'>
-            <label htmlFor='jobTitle'>Job Title</label>
-            <input
-              type='text'
-              name='jobTitle'
-              id='jobTitle'
-              className='form-control'
-              placeholder='Job title'
-              value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}></input>
-          </div>
-          <div className='form-group'>
-            <label htmlFor='company'>Company</label>
-            <input
-              type='text'
-              name='company'
-              id='company'
-              className='form-control'
-              placeholder='Company name or client name'
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}></input>
-          </div>
-          <div className='form-group'>
-            <label htmlFor='location'>Location</label>
-            <input
-              type='text'
-              name='location'
-              id='location'
-              className='form-control'
-              placeholder='Location'
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}></input>
-          </div>
-          <div className='form-group'>
-            <label htmlFor='jobDescription'>Job Description</label>
-            <textarea
-              name='jobDescription'
-              id='jobDescription'
-              className='form-control'
-              placeholder='Copy & paste the job description or project requirements here'
-              value={jobDescription}
-              onChange={(e) => setJobDescription(e.target.value)}></textarea>
-          </div>
-          <div className='form-group'>
-            <label htmlFor='resume'>Resume</label>
-            <textarea
-              name='resume'
-              id='resume'
-              className='form-control'
-              placeholder='Copy & paste your resume or add your skills & experience here'
-              value={resume}
-              onChange={(e) => setResume(e.target.value)}></textarea>
-          </div>
-          <div className='form-group'>
-            <button className='btn btn-block'>Generate Cover Letter</button>
-          </div>
-        </form>
-      </section>
-      <br />
-      <br />
-      <br />
-      <h1>Important Note</h1>
-      <p>
-        It can take up to 2 minutes to generate a new cover letter. Please do
-        not exit or refresh the page until your new cover letter has been
-        created.
-      </p>
-      <br />
-      <br />
-      <br />
-    </>
-  )
+				<div className='ui-card'>
+					<form className='ui-form' onSubmit={onSubmit}>
+						<div className='ui-form-grid ui-form-grid-2'>
+							<div className='ui-field'>
+								<label className='ui-label' htmlFor='jobTitle'>
+									Job Title
+								</label>
+								<input
+									type='text'
+									name='jobTitle'
+									id='jobTitle'
+									className='ui-input'
+									placeholder='e.g. Senior Product Manager'
+									value={jobTitle}
+									onChange={(e) => setJobTitle(e.target.value)}
+									required
+								/>
+							</div>
+
+							<div className='ui-field'>
+								<label className='ui-label' htmlFor='company'>
+									Company or Client
+								</label>
+								<input
+									type='text'
+									name='company'
+									id='company'
+									className='ui-input'
+									placeholder='e.g. Acme Corp'
+									value={company}
+									onChange={(e) => setCompany(e.target.value)}
+									required
+								/>
+							</div>
+						</div>
+
+						<div className='ui-field'>
+							<label className='ui-label' htmlFor='location'>
+								Location
+							</label>
+							<input
+								type='text'
+								name='location'
+								id='location'
+								className='ui-input'
+								placeholder='e.g. Remote or New York, NY'
+								value={location}
+								onChange={(e) => setLocation(e.target.value)}
+							/>
+						</div>
+
+						<div className='ui-field'>
+							<label className='ui-label' htmlFor='jobDescription'>
+								Job Description
+							</label>
+							<textarea
+								name='jobDescription'
+								id='jobDescription'
+								className='ui-textarea'
+								rows={6}
+								placeholder='Paste the full job description or project requirements here...'
+								value={jobDescription}
+								onChange={(e) => setJobDescription(e.target.value)}
+								required
+							/>
+						</div>
+
+						<div className='ui-field'>
+							<label className='ui-label' htmlFor='resume'>
+								Your Resume or Background
+							</label>
+							<textarea
+								name='resume'
+								id='resume'
+								className='ui-textarea'
+								rows={6}
+								placeholder='Paste your resume text or key skills and experience here...'
+								value={resume}
+								onChange={(e) => setResume(e.target.value)}
+								required
+							/>
+						</div>
+
+						<button
+							type='submit'
+							className='ui-btn ui-btn-primary ui-btn-lg ui-btn-full'>
+							Generate Cover Letter
+						</button>
+					</form>
+				</div>
+
+				<div className='ui-alert ui-alert-info' style={{ marginTop: "var(--space-6)" }}>
+					<FaInfoCircle aria-hidden='true' />
+					<div>
+						<strong>Generation time:</strong> Creating a tailored cover letter
+						can take up to 2 minutes. Please keep this tab open until it
+						finishes.
+					</div>
+				</div>
+			</div>
+		</div>
+	);
 }
 
-export default NewJob
+export default NewJob;
