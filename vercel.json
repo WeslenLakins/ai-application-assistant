@@ -5,9 +5,18 @@
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/sitemap.xml", "destination": "/api/seo/sitemap.xml" },
-    { "source": "/robots.txt", "destination": "/api/seo/robots.txt" },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api?__seo=sitemap"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api?__seo=robots"
+    },
     {
       "source": "/",
       "has": [
@@ -17,7 +26,7 @@
           "value": ".*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterest|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|W3C_Validator).*"
         }
       ],
-      "destination": "/api/seo/prerender?path=/"
+      "destination": "/api?__seo=prerender&path=/"
     },
     {
       "source": "/:path(about|contact|posts|register|login|terms|privacy|cookies)",
@@ -28,7 +37,7 @@
           "value": ".*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterest|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|W3C_Validator).*"
         }
       ],
-      "destination": "/api/seo/prerender?path=/:path"
+      "destination": "/api?__seo=prerender&path=/:path"
     },
     {
       "source": "/post/:id",
@@ -39,7 +48,7 @@
           "value": ".*(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Pinterest|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|W3C_Validator).*"
         }
       ],
-      "destination": "/api/seo/prerender?path=/post/:id"
+      "destination": "/api?__seo=prerender&path=/post/:id"
     }
   ]
 }
