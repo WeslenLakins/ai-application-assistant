@@ -1,160 +1,172 @@
+import { FaCheck } from "react-icons/fa";
+import Swal from "sweetalert2";
+
+const INDIVIDUAL_FEATURES = [
+	"Unlimited tailored cover letters",
+	"Resume revision & scratch resume builder",
+	"Company contact search & AI outreach drafts",
+	"Professional AI headshot generation",
+	"Cancel anytime in one click",
+];
+
+const ENTERPRISE_FEATURES = [
+	"Everything included in Individual",
+	"Designed for recruiters & high-volume applicants",
+	"Tailor resumes and cover letters across multiple roles",
+	"Fast outreach drafting for target companies",
+	"Cancel anytime with no long-term contract",
+];
+
 const SubscriptionCard = (props) => {
-  const { product, handleOnClick, subscription, handleCancel, togglePopup } =
-    props;
+	const { product, handleOnClick, subscription, handleCancel, togglePopup } =
+		props;
 
-  const formatDate = (unixDate) => {
-    const fDate = new Date(unixDate * 1000);
-    const options = {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    };
-    const formattedDate = fDate.toLocaleDateString("en-US", options);
-    return formattedDate;
-  };
+	const formatDate = (unixDate) => {
+		const fDate = new Date(unixDate * 1000);
+		return fDate.toLocaleDateString("en-US", {
+			weekday: "long",
+			year: "numeric",
+			month: "long",
+			day: "numeric",
+		});
+	};
 
-  const Swal = require("sweetalert2");
+	const showSweetAlert = () => {
+		Swal.fire({
+			title: "Cancel subscription?",
+			text: "You will keep access through the end of your current billing period.",
+			icon: "warning",
+			showCancelButton: true,
+			confirmButtonText: "Yes, Cancel",
+			cancelButtonText: "Keep Plan",
+			customClass: {
+				confirmButton: "ui-btn ui-btn-danger-outline",
+				cancelButton: "ui-btn ui-btn-primary",
+			},
+			buttonsStyling: false,
+		}).then((result) => {
+			if (result.isConfirmed) {
+				handleCancel();
+				togglePopup();
+				Swal.fire(
+					"Cancelled",
+					"Your subscription has been scheduled for cancellation.",
+					"success"
+				);
+			}
+		});
+	};
 
-  const showSweetAlert = () => {
-    Swal.fire({
-      title: "Are you sure?",
-      text: "You are about to cancel your subscription!",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Yes, Cancel",
-      cancelButtonText: "No, Go Back",
-      customClass: {
-        confirmButton: "btn btn-reverse btn-margin",
-        cancelButton: "btn",
-      },
-      buttonsStyling: false,
-    }).then((result) => {
-      if (result.isConfirmed) {
-        handleCancel();
-        togglePopup();
-        Swal.fire(
-          "Cancelled!",
-          "Your subscription has been cancelled.",
-          "success"
-        );
-      }
-    });
-  };
+	const rawName = subscription ? subscription.product.name : product.name;
+	const isIndividual = /individual/i.test(rawName || "");
+	const displayName = isIndividual
+		? "Individual"
+		: /enterprise/i.test(rawName || "")
+		? "Enterprise"
+		: rawName;
 
-  return (
-    <>
-      <div className="product-card">
-        <div className="product-main-flex">
-          <div className="product-flex">
-            <div className="product-img">
-              {((subscription && subscription.product.images.length) > 0 ||
-                (product && product.images.length > 0)) && (
-                <img
-                  src={
-                    subscription
-                      ? subscription.product.images[0]
-                      : product.images[0]
-                  }
-                  alt=""
-                />
-              )}
-            </div>
-            <div className="product-card-flex">
-              <div className="left-container-margin">
-                <h3 className="pricing-title">
-                  {subscription ? subscription.product.name : product.name}
-                  {subscription && (
-                    <span
-                      className={`status ${
-                        subscription.status === "trialing"
-                          ? "trialing"
-                          : "active"
-                      }`}
-                    >
-                      {subscription.status}
-                    </span>
-                  )}
-                </h3>
-                <div className="product-desc">
-                  {subscription
-                    ? subscription.product.description
-                    : product.description}
-                </div>
-                <div className="product-price-flex">
-                  <div className="pricing-price">
-                    $
-                    {subscription
-                      ? subscription.product.amount / 100
-                      : product.price[0].unit_amount / 100}
-                  </div>
-                  {product ? (
-                    <div className="price-year-text">
-                      {product.price[0].recurring.interval === "month"
-                        ? "/ Monthly"
-                        : product.price[0].recurring.interval}
-                    </div>
-                  ) : (
-                    <div className="price-year-text">
-                      {subscription.product.interval === "month"
-                        ? "/ Monthly"
-                        : subscription.product.interval}
-                    </div>
-                  )}
-                </div>
-                {subscription && (
-                  <div>
-                    {subscription.cancel_at_period_end
-                      ? "Expire "
-                      : subscription.status === "trialing"
-                      ? "Expired "
-                      : subscription.status === "active"
-                      ? "Renew "
-                      : "Expired "}
-                    {"on " + formatDate(subscription.current_period_end)}
-                  </div>
-                )}
-              </div>
-              <div className="left-container v-center">
-                <div className="v-center">
-                  {subscription ? (
-                    <button
-                      className={`subscribe-btn btn mt-20 ${
-                        subscription.cancel_at_period_end ? "not-allow" : ""
-                      }`}
-                      onClick={() => showSweetAlert()}
-                      disabled={subscription.cancel_at_period_end}
-                    >
-                      {subscription.cancel_at_period_end
-                        ? "Cancelled"
-                        : "Cancel"}
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        className="free-trial-btn btn btn-reverse"
-                        onClick={() =>
-                          handleOnClick("trial", product.price[0].id)
-                        }
-                      >
-                        Free Trial
-                      </button>
-                      <button
-                        className="subscribe-btn btn mt-20"
-                        onClick={() => handleOnClick("", product.price[0].id)}
-                      >
-                        Subscribe
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
+	const description = subscription
+		? subscription.product.description
+		: product.description;
+
+	const amount = subscription
+		? (subscription.product.amount / 100).toFixed(2)
+		: (product.price[0].unit_amount / 100).toFixed(2);
+
+	const rawInterval = product
+		? product.price[0].recurring.interval
+		: subscription.product.interval;
+	const intervalLabel = rawInterval === "month" ? "/month" : `/${rawInterval}`;
+
+	const features = isIndividual ? INDIVIDUAL_FEATURES : ENTERPRISE_FEATURES;
+
+	const renewalPrefix = subscription
+		? subscription.cancel_at_period_end
+			? "Expires"
+			: subscription.status === "trialing"
+			? "Trial ends"
+			: subscription.status === "active"
+			? "Renews"
+			: "Expires"
+		: "";
+
+	return (
+		<div
+			className={`pricing-card ${
+				!subscription && isIndividual ? "is-featured" : ""
+			}`}>
+			<div className='pricing-card-top'>
+				<h2 className='pricing-card-name'>{displayName}</h2>
+				{subscription ? (
+					<span
+						className={`pricing-pill ${
+							subscription.status === "trialing"
+								? "pricing-pill-trialing"
+								: "pricing-pill-active"
+						}`}>
+						{subscription.status}
+					</span>
+				) : isIndividual ? (
+					<span className='pricing-pill'>Most Popular</span>
+				) : (
+					<span className='pricing-pill'>Recruiters &amp; Teams</span>
+				)}
+			</div>
+
+			{description && <p className='pricing-card-desc'>{description}</p>}
+
+			<div className='pricing-amount-row'>
+				<span className='pricing-amount'>${amount}</span>
+				<span className='pricing-interval'>{intervalLabel}</span>
+			</div>
+
+			{subscription && (
+				<div className='subscription-renewal'>
+					{renewalPrefix} on {formatDate(subscription.current_period_end)}
+				</div>
+			)}
+
+			<ul className='pricing-feature-list'>
+				{features.map((item) => (
+					<li key={item}>
+						<FaCheck aria-hidden='true' />
+						<span>{item}</span>
+					</li>
+				))}
+			</ul>
+
+			<div className='pricing-card-actions'>
+				{subscription ? (
+					<button
+						type='button'
+						className='ui-btn ui-btn-danger-outline ui-btn-full'
+						onClick={showSweetAlert}
+						disabled={subscription.cancel_at_period_end}>
+						{subscription.cancel_at_period_end
+							? "Cancellation Scheduled"
+							: "Cancel Subscription"}
+					</button>
+				) : (
+					<>
+						<button
+							type='button'
+							className={`ui-btn ui-btn-full ${
+								isIndividual ? "ui-btn-primary" : "ui-btn-secondary"
+							}`}
+							onClick={() => handleOnClick("", product.price[0].id)}>
+							Subscribe Now
+						</button>
+						<button
+							type='button'
+							className='ui-btn ui-btn-ghost ui-btn-full'
+							onClick={() => handleOnClick("trial", product.price[0].id)}>
+							Start Free Trial
+						</button>
+					</>
+				)}
+			</div>
+		</div>
+	);
 };
 
 export default SubscriptionCard;
